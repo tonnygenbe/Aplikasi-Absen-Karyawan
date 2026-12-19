@@ -10,8 +10,8 @@
 
   <!-- PWA Manifest untuk GitHub Pages -->
   <link id="pwa-manifest" rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" href="https://placehold.co/192x192/7f1d1d/ffffff?text=AK" />
-
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%237f1d1d'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Arial, sans-serif' font-size='84' font-weight='bold'%3EAK%3C/text%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%237f1d1d'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Arial, sans-serif' font-size='84' font-weight='bold'%3EAK%3C/text%3E%3C/svg%3E" />
   <!-- Tailwind CSS & Chart.js CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
@@ -54,6 +54,9 @@
         <div id="login-app-badge" class="w-12 h-12 bg-gradient-to-br from-rose-500 to-red-700 ring-2 ring-rose-300/40 rounded-xl mx-auto flex items-center justify-center font-extrabold text-xl mb-3 shadow-lg">AK</div>
         <h1 id="login-app-title" class="text-xl font-bold tracking-tight">AbsenKu Pro</h1>
         <p id="login-app-subtitle" class="text-xs text-rose-200 mt-1">Sistem Absensi GPS, Swafoto & Perizinan Cabang</p>
+        <button type="button" id="btn-install-pwa-login" class="hidden mt-3 mx-auto px-3.5 py-1.5 bg-white/15 hover:bg-white/25 border border-white/30 text-white text-[11px] font-bold rounded-full transition">
+          ⬇ Install Aplikasi ke HP / PC
+        </button>
       </div>
 
       <!-- Mode Switcher (3 Role: Karyawan, Admin Cabang ID+PIN, Super Admin) -->
@@ -1731,7 +1734,30 @@
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      document.getElementById('btn-install-pwa').classList.remove('hidden');
+      const btnHeader = document.getElementById('btn-install-pwa');
+      const btnLogin = document.getElementById('btn-install-pwa-login');
+      if (btnHeader) btnHeader.classList.remove('hidden');
+      if (btnLogin) btnLogin.classList.remove('hidden');
+    });
+
+    async function triggerPwaInstall() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      const btnHeader = document.getElementById('btn-install-pwa');
+      const btnLogin = document.getElementById('btn-install-pwa-login');
+      if (btnHeader) btnHeader.classList.add('hidden');
+      if (btnLogin) btnLogin.classList.add('hidden');
+    }
+
+    document.getElementById('btn-install-pwa')?.addEventListener('click', triggerPwaInstall);
+    document.getElementById('btn-install-pwa-login')?.addEventListener('click', triggerPwaInstall);
+
+    window.addEventListener('appinstalled', () => {
+      document.getElementById('btn-install-pwa')?.classList.add('hidden');
+      document.getElementById('btn-install-pwa-login')?.classList.add('hidden');
+      showToast('Aplikasi berhasil diinstal!', 'success');
     });
     document.getElementById('btn-install-pwa').addEventListener('click', async () => {
       if (!deferredPrompt) return;
