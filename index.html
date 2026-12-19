@@ -67,14 +67,14 @@
       </div>
 
       <!-- Form Karyawan -->
-      <form id="form-login-employee" class="px-6 pb-6 space-y-4">
+      <form id="form-login-employee" autocomplete="off" class="px-6 pb-6 space-y-4">
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">ID Karyawan / Username</label>
-          <input type="text" id="emp-login-id" required placeholder="Contoh: KRY001" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none uppercase" />
+          <input type="text" id="emp-login-id" name="emp_id" autocomplete="username" required placeholder="Contoh: KRY001" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none uppercase" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Keamanan (4-6 Digit)</label>
-          <input type="password" id="emp-login-pin" required inputmode="numeric" placeholder="••••••" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none" />
+          <input type="password" id="emp-login-pin" name="emp_pin" autocomplete="current-password" required inputmode="numeric" placeholder="••••••" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none" />
         </div>
         <button type="submit" class="w-full py-3 bg-gradient-to-r from-rose-700 to-red-600 hover:from-rose-800 hover:to-red-700 text-white font-bold text-sm rounded-xl shadow-md shadow-rose-900/20 transition">Masuk sebagai Karyawan</button>
 
@@ -95,14 +95,14 @@
       </form>
 
       <!-- Form Admin Cabang (User ID + PIN) -->
-      <form id="form-login-branch-admin" class="hidden px-6 pb-6 space-y-4">
+      <form id="form-login-branch-admin" autocomplete="off" class="hidden px-6 pb-6 space-y-4">
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">ID Admin Cabang</label>
-          <input type="text" id="badm-login-id" required placeholder="Contoh: ADM_DPS" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none uppercase" />
+          <input type="text" id="badm-login-id" name="badm_id" autocomplete="username" required placeholder="Contoh: ADM_DPS" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none uppercase" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Admin Cabang</label>
-          <input type="password" id="badm-login-pin" required inputmode="numeric" placeholder="••••••" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none" />
+          <input type="password" id="badm-login-pin" name="badm_pin" autocomplete="current-password" required inputmode="numeric" placeholder="••••••" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none" />
         </div>
         <button type="submit" class="w-full py-3 bg-gradient-to-r from-red-800 to-rose-700 hover:from-red-900 hover:to-rose-800 text-white font-bold text-sm rounded-xl shadow-md shadow-rose-900/20 transition">Masuk sebagai Admin Cabang</button>
 
@@ -129,14 +129,14 @@
       </form>
 
       <!-- Form Super Admin -->
-      <form id="form-login-admin" class="hidden px-6 pb-6 space-y-4">
+      <form id="form-login-admin" autocomplete="off" class="hidden px-6 pb-6 space-y-4">
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Email Super Admin</label>
-          <input type="email" id="adm-login-email" required placeholder="admin@perusahaan.com" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none" />
+          <input type="email" id="adm-login-email" name="adm_email" autocomplete="username" required placeholder="admin@perusahaan.com" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-          <input type="password" id="adm-login-pass" required placeholder="••••••••" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none" />
+          <input type="password" id="adm-login-pass" name="adm_pass" autocomplete="current-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none" />
         </div>
         <button type="submit" class="w-full py-3 bg-gradient-to-r from-rose-950 via-red-900 to-rose-800 hover:from-rose-900 hover:to-red-800 text-white font-bold text-sm rounded-xl shadow-md shadow-rose-950/25 transition">Masuk Panel Super Admin</button>
 
@@ -1870,6 +1870,34 @@
     function showLoginScreen() {
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('login-view').classList.remove('hidden');
+
+      // Kosongkan dulu semua kolom form login
+      document.getElementById('emp-login-id').value = '';
+      document.getElementById('emp-login-pin').value = '';
+      document.getElementById('badm-login-id').value = '';
+      document.getElementById('badm-login-pin').value = '';
+      document.getElementById('adm-login-email').value = '';
+      document.getElementById('adm-login-pass').value = '';
+
+      // Aktifkan autofill hanya jika user sudah pernah berhasil login sebelumnya
+      try {
+        const lastEmpId = localStorage.getItem('absenku_last_emp_id');
+        if (lastEmpId) {
+          document.getElementById('emp-login-id').value = lastEmpId;
+          document.getElementById('form-login-employee').setAttribute('autocomplete', 'on');
+        }
+        const lastBadmId = localStorage.getItem('absenku_last_badm_id');
+        if (lastBadmId) {
+          document.getElementById('badm-login-id').value = lastBadmId;
+          document.getElementById('form-login-branch-admin').setAttribute('autocomplete', 'on');
+        }
+        const lastAdmEmail = localStorage.getItem('absenku_last_adm_email');
+        if (lastAdmEmail) {
+          document.getElementById('adm-login-email').value = lastAdmEmail;
+          document.getElementById('form-login-admin').setAttribute('autocomplete', 'on');
+        }
+      } catch (e) {}
+
       if (IS_LOCAL_TEMP_MODE) {
         document.getElementById('demo-emp-box').classList.remove('hidden');
         document.getElementById('demo-badm-box').classList.remove('hidden');
@@ -1992,6 +2020,7 @@
 
           state.role = 'employee';
           state.currentUser = uData;
+          localStorage.setItem('absenku_last_emp_id', userId);
           localStorage.setItem(TEMP_SESSION_KEY, JSON.stringify({ role: 'employee', user: uData }));
           await initEmployeeSession();
           showToast(`Selamat datang, ${uData.nama}!`, 'success');
@@ -2007,6 +2036,7 @@
 
         state.role = 'employee';
         state.currentUser = uData;
+        localStorage.setItem('absenku_last_emp_id', userId);
         localStorage.setItem('absenku_emp_session', JSON.stringify({ userId: uData.userId }));
         await initEmployeeSession();
         showToast(`Selamat datang, ${uData.nama}!`, 'success');
@@ -2030,8 +2060,7 @@
           const store = await ensureTempDatabaseSeeded();
           const bAdm = (store.branchAdmins || []).find(a => a.adminId === adminId);
           if (!bAdm) throw new Error("ID Admin Cabang tidak terdaftar.");
-          if (bAdm.pinHash !== inputHash) throw new Error("PIN Admin Cabang salah.");
-
+          localStorage.setItem('absenku_last_badm_id', adminId);
           localStorage.setItem(TEMP_SESSION_KEY, JSON.stringify({ role: 'branch_admin', adminData: bAdm }));
           await initBranchAdminSession(bAdm);
           showToast(`Selamat datang Admin Cabang, ${bAdm.nama}!`, 'success');
@@ -2044,6 +2073,7 @@
         const bAdmData = bAdmSnap.data();
         if (bAdmData.pinHash !== inputHash) throw new Error("PIN Admin Cabang salah.");
 
+        localStorage.setItem('absenku_last_badm_id', adminId);
         localStorage.setItem('absenku_badm_session', JSON.stringify({ adminId: bAdmData.adminId }));
         await initBranchAdminSession(bAdmData);
         showToast(`Selamat datang Admin Cabang, ${bAdmData.nama}!`, 'success');
@@ -2064,6 +2094,7 @@
         if (IS_LOCAL_TEMP_MODE) {
           await ensureTempDatabaseSeeded();
           if (email === "admin@perusahaan.com" && pass === "admin123") {
+            localStorage.setItem('absenku_last_adm_email', email);
             localStorage.setItem(TEMP_SESSION_KEY, JSON.stringify({ role: 'superadmin', email }));
             await initSuperAdminSession({ email });
             showToast("Login Super Admin Berhasil!", 'success');
@@ -2074,6 +2105,7 @@
         }
 
         await signInWithEmailAndPassword(auth, email, pass);
+        localStorage.setItem('absenku_last_adm_email', email);
         showToast("Login Super Admin Berhasil!", 'success');
       } catch (err) {
         showToast(err.message || "Email atau Password Super Admin salah.", 'error');
