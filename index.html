@@ -183,19 +183,23 @@
   <div id="app-shell" class="hidden w-full min-h-screen min-h-[100dvh] flex-1 flex flex-col">
     <!-- Top Navbar (Perpaduan Merah & Biru Elegan) -->
     <header class="no-print bg-gradient-to-r from-rose-900 via-red-800 to-blue-900 text-white sticky top-0 z-30 shadow-md">
-      <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div id="header-app-badge" class="w-9 h-9 bg-gradient-to-br from-rose-600 to-blue-600 ring-1 ring-white/30 rounded-lg flex items-center justify-center font-extrabold text-sm shadow">AK</div>
-          <div>
-            <h1 id="header-app-title" class="font-bold text-sm md:text-base leading-tight">AbsenKu Pro</h1>
-            <p id="header-app-subtitle" class="text-[10px] md:text-[11px] text-rose-100/90 leading-tight"></p>
+      <div class="max-w-7xl mx-auto px-3 sm:px-4 min-h-[4rem] py-2 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <div id="header-app-badge" class="w-9 h-9 shrink-0 bg-gradient-to-br from-rose-600 to-blue-600 ring-1 ring-white/30 rounded-lg flex items-center justify-center font-extrabold text-sm shadow">AK</div>
+          <div class="min-w-0">
+            <h1 id="header-app-title" class="font-bold text-sm md:text-base leading-tight truncate">AbsenKu Pro</h1>
+            <p id="header-app-subtitle" class="text-[10px] md:text-[11px] text-rose-100/90 leading-tight truncate"></p>
           </div>
         </div>
-        <div class="flex items-center gap-2 sm:gap-3">
-          <span id="header-user-badge" class="text-[11px] md:text-xs text-blue-100 font-semibold truncate max-w-[180px] sm:max-w-[260px]"></span>
-          <button id="btn-install-pwa" class="hidden px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-xs font-semibold rounded-lg transition shadow-sm">Install App</button>
-          <button onclick="handleLogout()" class="px-3 py-1.5 bg-rose-950/70 hover:bg-rose-950 border border-rose-300/30 text-xs font-semibold rounded-lg transition">Keluar</button>
+        <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <span id="header-user-badge" class="hidden sm:inline-block text-[11px] md:text-xs text-blue-100 font-semibold truncate max-w-[140px] md:max-w-[240px]"></span>
+          <button id="btn-install-pwa" class="hidden px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold rounded-lg transition shadow-sm whitespace-nowrap">Install</button>
+          <button onclick="handleLogout()" class="px-2.5 sm:px-3 py-1.5 bg-rose-950/70 hover:bg-rose-950 border border-rose-300/30 text-[11px] sm:text-xs font-semibold rounded-lg transition whitespace-nowrap">Keluar</button>
         </div>
+      </div>
+      <!-- Baris Khusus Nama User di Layar HP agar Tidak Berhimpitan -->
+      <div class="sm:hidden px-3 pb-1.5 pt-0.5 border-t border-white/10 flex items-center justify-end">
+        <span id="header-user-badge-mobile" class="text-[10px] text-blue-100 font-semibold truncate"></span>
       </div>
     </header>
 
@@ -1474,80 +1478,10 @@
       const inputSub = document.getElementById('setting-app-subtitle');
       if (inputName && document.activeElement !== inputName) inputName.value = appName;
       if (inputSub && document.activeElement !== inputSub) inputSub.value = appSubtitle;
-    }
 
-    function paginateItems(items, key, targetPage) {
-      const pg = state.pagination[key];
-      if (typeof targetPage === 'number' && targetPage >= 1) {
-        pg.page = targetPage;
-      }
-      const totalItems = items.length;
-      const totalPages = Math.max(1, Math.ceil(totalItems / pg.perPage));
-      if (pg.page > totalPages) pg.page = totalPages;
-      if (pg.page < 1) pg.page = 1;
-
-      const startIdx = (pg.page - 1) * pg.perPage;
-      const pagedItems = items.slice(startIdx, startIdx + pg.perPage);
-      return {
-        pagedItems,
-        page: pg.page,
-        perPage: pg.perPage,
-        totalItems,
-        totalPages,
-        startNum: totalItems === 0 ? 0 : startIdx + 1,
-        endNum: Math.min(startIdx + pg.perPage, totalItems)
-      };
-    }
-
-    window.changePageSize = (key, newSize, renderFnName) => {
-      state.pagination[key].perPage = Number(newSize) || 10;
-      state.pagination[key].page = 1;
-      if (typeof window[renderFnName] === 'function') {
-        window[renderFnName](1);
-      }
-    };
-
-    function renderPaginationBar(containerId, meta, key, renderFnName, pageSizes = [5, 10, 20, 50]) {
-      const el = document.getElementById(containerId);
-      if (!el) return;
-      if (meta.totalItems === 0) {
-        el.innerHTML = '';
-        return;
-      }
-
-      const sizeOptions = pageSizes.map(sz =>
-        `<option value="${sz}" ${meta.perPage === sz ? 'selected' : ''}>${sz}</option>`
-      ).join('');
-
-      el.innerHTML = `
-        <div class="flex items-center gap-2 text-xs text-slate-600">
-          <span>Tampilkan</span>
-          <select onchange="changePageSize('${key}', this.value, '${renderFnName}')" class="px-2 py-1 border border-slate-300 rounded-lg bg-white font-semibold text-xs">
-            ${sizeOptions}
-          </select>
-          <span>baris • Menampilkan <strong>${meta.startNum}–${meta.endNum}</strong> dari <strong>${meta.totalItems}</strong> data</span>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <button type="button" onclick="${renderFnName}(${meta.page - 1})" ${meta.page <= 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-bold text-slate-700 transition">
-            ← Sebelumnya
-          </button>
-          <span class="px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-bold text-slate-800">
-            Hal ${meta.page} / ${meta.totalPages}
-          </span>
-          <button type="button" onclick="${renderFnName}(${meta.page + 1})" ${meta.page >= meta.totalPages ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-bold text-slate-700 transition">
-            Berikutnya →
-          </button>
-        </div>
-      `;
-    }
-
-    // ==================== PENYIMPANAN SEMENTARA (LOCAL DEMO STORAGE) ====================
-    function readTempStore() {
-      try {
-        const raw = localStorage.getItem(TEMP_STORE_KEY);
-        return raw ? JSON.parse(raw) : null;
-      } catch (e) {
-        return null;
+      // Perbarui manifest & ikon PNG PWA agar sesuai dengan nama aplikasi dan inisialnya (mis. AK)
+      if (typeof injectDynamicPngManifest === 'function') {
+        injectDynamicPngManifest();
       }
     }
 
@@ -1807,17 +1741,19 @@
       ctx.font = `bold ${Math.round(size * 0.42)}px Arial, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, size / 2, size / 2 + size * 0.03);
+      ctx.fillText(String(text || 'AK').toUpperCase(), size / 2, size * 0.54);
       return c.toDataURL('image/png');
     }
 
-    (function injectDynamicPngManifest() {
+    let lastManifestUrl = null;
+    function injectDynamicPngManifest() {
       try {
-        const icon192 = generatePwaPngIcon(192, 'AK');
-        const icon512 = generatePwaPngIcon(512, 'AK');
+        const appName = (state.config?.namaAplikasi || 'AbsenKu Pro').trim();
+        const initials = getInitialsBadge(appName);
+        const icon192 = generatePwaPngIcon(192, initials);
+        const icon512 = generatePwaPngIcon(512, initials);
         const baseUrl = location.href.split('?')[0].split('#')[0];
         const scopeUrl = baseUrl.substring(0, baseUrl.lastIndexOf('/') + 1);
-        const appName = (state.config?.namaAplikasi || 'AbsenKu Pro').trim();
         const manifestObj = {
           name: appName,
           short_name: appName,
@@ -1834,14 +1770,16 @@
             { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
           ]
         };
+        if (lastManifestUrl) URL.revokeObjectURL(lastManifestUrl);
         const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-        const manifestUrl = URL.createObjectURL(blob);
+        lastManifestUrl = URL.createObjectURL(blob);
         const link = document.getElementById('pwa-manifest');
-        if (link) link.setAttribute('href', manifestUrl);
+        if (link) link.setAttribute('href', lastManifestUrl);
       } catch (e) {
         console.warn('Gagal menyuntikkan manifest PNG dinamis:', e);
       }
-    })();
+    }
+    injectDynamicPngManifest();
 
     // ==================== NAVIGASI & LOGIN ====================
     window.switchLoginMode = (mode) => {
@@ -2173,7 +2111,10 @@
 
       const u = state.currentUser;
       const shortName = String(u.nama || u.userId || '').trim().split(/\s+/)[0];
-      document.getElementById('header-user-badge').textContent = `${shortName} • Karyawan`;
+      const userBadgeText = `${shortName} • Karyawan`;
+      document.getElementById('header-user-badge').textContent = userBadgeText;
+      const mobileBadge = document.getElementById('header-user-badge-mobile');
+      if (mobileBadge) mobileBadge.textContent = userBadgeText;
       document.getElementById('emp-welcome-name').textContent = `Halo, ${u.nama}`;
       document.getElementById('emp-branch-tag').textContent = `Cabang: ${u.cabangNama || '-'}`;
 
@@ -3073,6 +3014,8 @@
         ? `${String(state.currentUser.email || '').split('@')[0]} • Super Admin`
         : `${String(state.currentUser.nama || state.currentUser.adminId || '').trim().split(/\s+/)[0]} • Admin Cabang`;
       document.getElementById('header-user-badge').textContent = userLabel;
+      const mobileBadge = document.getElementById('header-user-badge-mobile');
+      if (mobileBadge) mobileBadge.textContent = userLabel;
       const tabs = [
         { id: 'view-adm-overview', label: 'Dashboard' },
         { id: 'view-adm-approvals', label: 'Persetujuan Izin' },
