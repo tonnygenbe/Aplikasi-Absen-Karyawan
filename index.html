@@ -188,10 +188,11 @@
           <div id="header-app-badge" class="w-9 h-9 bg-gradient-to-br from-rose-600 to-blue-600 ring-1 ring-white/30 rounded-lg flex items-center justify-center font-extrabold text-sm shadow">AK</div>
           <div>
             <h1 id="header-app-title" class="font-bold text-sm md:text-base leading-tight">AbsenKu Pro</h1>
-            <p id="header-user-badge" class="text-[11px] text-blue-100 font-medium"></p>
+            <p id="header-app-subtitle" class="text-[10px] md:text-[11px] text-rose-100/90 leading-tight"></p>
           </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 sm:gap-3">
+          <span id="header-user-badge" class="text-[11px] md:text-xs text-blue-100 font-semibold truncate max-w-[180px] sm:max-w-[260px]"></span>
           <button id="btn-install-pwa" class="hidden px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-xs font-semibold rounded-lg transition shadow-sm">Install App</button>
           <button onclick="handleLogout()" class="px-3 py-1.5 bg-rose-950/70 hover:bg-rose-950 border border-rose-300/30 text-xs font-semibold rounded-lg transition">Keluar</button>
         </div>
@@ -1443,7 +1444,9 @@
 
     function applyAppIdentityUI() {
       const appName = (state.config?.namaAplikasi || 'AbsenKu Pro').trim();
-      const appSubtitle = (state.config?.subjudulAplikasi || 'Sistem Absensi GPS, Swafoto & Perizinan Cabang').trim();
+      const appSubtitle = (state.config?.subjudulAplikasi !== undefined && state.config?.subjudulAplikasi !== null)
+        ? String(state.config.subjudulAplikasi).trim()
+        : 'Sistem Absensi GPS, Swafoto & Perizinan Cabang';
       const initials = getInitialsBadge(appName);
 
       document.title = appName;
@@ -1451,12 +1454,20 @@
       const loginSub = document.getElementById('login-app-subtitle');
       const loginBadge = document.getElementById('login-app-badge');
       const headerTitle = document.getElementById('header-app-title');
+      const headerSub = document.getElementById('header-app-subtitle');
       const headerBadge = document.getElementById('header-app-badge');
 
       if (loginTitle) loginTitle.textContent = appName;
-      if (loginSub) loginSub.textContent = appSubtitle;
+      if (loginSub) {
+        loginSub.textContent = appSubtitle;
+        loginSub.classList.toggle('hidden', !appSubtitle);
+      }
       if (loginBadge) loginBadge.textContent = initials;
       if (headerTitle) headerTitle.textContent = appName;
+      if (headerSub) {
+        headerSub.textContent = appSubtitle;
+        headerSub.classList.toggle('hidden', !appSubtitle);
+      }
       if (headerBadge) headerBadge.textContent = initials;
 
       const inputName = document.getElementById('setting-app-name');
@@ -2161,7 +2172,8 @@
       document.getElementById('app-shell').classList.remove('hidden');
 
       const u = state.currentUser;
-      document.getElementById('header-user-badge').textContent = `${u.nama} (${u.userId}) • ${u.cabangNama || 'Cabang'}`;
+      const shortName = String(u.nama || u.userId || '').trim().split(/\s+/)[0];
+      document.getElementById('header-user-badge').textContent = `${shortName} • Karyawan`;
       document.getElementById('emp-welcome-name').textContent = `Halo, ${u.nama}`;
       document.getElementById('emp-branch-tag').textContent = `Cabang: ${u.cabangNama || '-'}`;
 
@@ -3058,10 +3070,9 @@
 
       const isSuper = state.role === 'superadmin';
       const userLabel = isSuper
-        ? `${state.currentUser.email} • SUPER ADMIN PUSAT`
-        : `${state.currentUser.nama} (${state.currentUser.adminId}) • ADMIN CABANG`;
+        ? `${String(state.currentUser.email || '').split('@')[0]} • Super Admin`
+        : `${String(state.currentUser.nama || state.currentUser.adminId || '').trim().split(/\s+/)[0]} • Admin Cabang`;
       document.getElementById('header-user-badge').textContent = userLabel;
-
       const tabs = [
         { id: 'view-adm-overview', label: 'Dashboard' },
         { id: 'view-adm-approvals', label: 'Persetujuan Izin' },
@@ -4465,7 +4476,7 @@
           await setDoc(docAppConfig, cfg, { merge: true });
         }
         applyAppIdentityUI();
-        showToast("Identitas aplikasi berhasil diperbarui!", 'success');
+        showToast("Nama & sub nama aplikasi berhasil diperbarui!", 'success');
       } catch (err) {
         showToast("Gagal menyimpan pengaturan: " + err.message, 'error');
       } finally {
@@ -4487,7 +4498,7 @@
         await setDoc(docAppConfig, cfg, { merge: true });
       }
       applyAppIdentityUI();
-      showToast("Nama aplikasi dikembalikan ke default.", 'info');
+      showToast("Nama & sub nama aplikasi dikembalikan ke default.", 'info');
     };
 
     window.updateBackupSummaryUI = () => {
