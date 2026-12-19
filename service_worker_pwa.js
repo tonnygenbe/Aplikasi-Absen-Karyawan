@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absenku-pro-v2';
+const CACHE_NAME = 'absenku-pro-v3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -10,8 +10,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(ASSETS_TO_CACHE);
-    }).then(() => self.skipWaiting())
+    })
   );
+});
+
+// Aktifkan SW baru hanya ketika user menekan tombol "Update Aplikasi"
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 // Event Activate: Hapus cache versi lama jika ada pembaruan

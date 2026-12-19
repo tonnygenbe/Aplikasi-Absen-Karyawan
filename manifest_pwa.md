@@ -1,5 +1,5 @@
 {
-  "name": "AbsenKu Pro - Sistem Absensi & Izin Multi-Cabang",
+  "name": "AbsenKu Pro",
   "short_name": "AbsenKu Pro",
   "description": "Sistem Absensi GPS, Swafoto, Perizinan & Manajemen Multi-Cabang",
   "start_url": "./index.html",
