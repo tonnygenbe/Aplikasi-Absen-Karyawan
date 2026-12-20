@@ -10,8 +10,8 @@
 
   <!-- PWA Manifest untuk GitHub Pages -->
   <link id="pwa-manifest" rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%237f1d1d'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Arial, sans-serif' font-size='84' font-weight='bold'%3EAK%3C/text%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%237f1d1d'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Arial, sans-serif' font-size='84' font-weight='bold'%3EAK%3C/text%3E%3C/svg%3E" />
+  <link id="pwa-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%237f1d1d'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Arial, sans-serif' font-size='84' font-weight='bold'%3EAK%3C/text%3E%3C/svg%3E" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%237f1d1d'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Arial, sans-serif' font-size='84' font-weight='bold'%3EAK%3C/text%3E%3C/svg%3E" />
   <!-- Tailwind CSS & Chart.js CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
@@ -1298,6 +1298,69 @@
       renderTimers[key] = setTimeout(fn, delay);
     }
 
+    // Helper: Pagination untuk tabel Data Karyawan, Laporan, Persetujuan Izin & Pelanggaran
+    function paginateItems(items, stateKey, targetPage) {
+      if (!state.pagination[stateKey]) {
+        state.pagination[stateKey] = { page: 1, perPage: 10 };
+      }
+      const pState = state.pagination[stateKey];
+      const totalItems = Array.isArray(items) ? items.length : 0;
+      const perPage = Number(pState.perPage) || 10;
+      const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+
+      if (typeof targetPage === 'number' && !isNaN(targetPage)) {
+        pState.page = targetPage;
+      }
+      if (pState.page > totalPages) pState.page = totalPages;
+      if (pState.page < 1) pState.page = 1;
+
+      const startIdx = (pState.page - 1) * perPage;
+      const pagedItems = (items || []).slice(startIdx, startIdx + perPage);
+      return {
+        pagedItems,
+        page: pState.page,
+        perPage,
+        totalItems,
+        totalPages,
+        startNum: totalItems ? startIdx + 1 : 0,
+        endNum: Math.min(startIdx + perPage, totalItems)
+      };
+    }
+
+    function renderPaginationBar(containerId, meta, stateKey, renderFnName, sizeOptions = [5, 10, 25, 50]) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      if (!meta.totalItems) {
+        container.innerHTML = '';
+        return;
+      }
+
+      const opts = sizeOptions.map(n =>
+        `<option value="${n}" ${n === meta.perPage ? 'selected' : ''}>${n} / hal</option>`
+      ).join('');
+
+      container.innerHTML = `
+        <div class="flex items-center gap-2 text-[11px] text-slate-500">
+          <span>Menampilkan <strong>${meta.startNum}-${meta.endNum}</strong> dari <strong>${meta.totalItems}</strong> data</span>
+          <select onchange="state.pagination['${stateKey}'].perPage = Number(this.value); ${renderFnName}(1)"
+            class="px-2 py-1 border border-slate-300 rounded-lg bg-white text-[11px] font-semibold text-slate-700">
+            ${opts}
+          </select>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" ${meta.page <= 1 ? 'disabled' : ''} onclick="${renderFnName}(${meta.page - 1})"
+            class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 text-[11px] font-bold text-slate-700 transition">
+            ← Prev
+          </button>
+          <span class="px-2 text-[11px] font-semibold text-slate-600">Hal ${meta.page} / ${meta.totalPages}</span>
+          <button type="button" ${meta.page >= meta.totalPages ? 'disabled' : ''} onclick="${renderFnName}(${meta.page + 1})"
+            class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 text-[11px] font-bold text-slate-700 transition">
+            Next →
+          </button>
+        </div>
+      `;
+    }
+
     // ==================== UTILITAS UMUM & FORMAT INDONESIA ====================
     async function hashPin(pin) {
       const encoder = new TextEncoder();
@@ -1752,6 +1815,15 @@
         const initials = getInitialsBadge(appName);
         const icon192 = generatePwaPngIcon(192, initials);
         const icon512 = generatePwaPngIcon(512, initials);
+        const favLink = document.getElementById('pwa-favicon');
+        const appleLink = document.getElementById('pwa-apple-icon');
+        if (favLink) {
+          favLink.setAttribute('type', 'image/png');
+          favLink.setAttribute('href', icon192);
+        }
+        if (appleLink) {
+          appleLink.setAttribute('href', icon192);
+        }
         const baseUrl = location.href.split('?')[0].split('#')[0];
         const scopeUrl = baseUrl.substring(0, baseUrl.lastIndexOf('/') + 1);
         const manifestObj = {
