@@ -206,7 +206,7 @@
         </div>
       </div>
       <!-- Baris Khusus Status Koneksi & Nama User di Layar HP agar Subjudul Tidak Terpotong -->
-      <div class="sm:hidden px-3 pb-1.5 pt-1 border-t border-white/10 flex items-center justify-between gap-2">
+      <div class="sm:hidden px-3 pb-1.5 pt-1 border-t border-white/10 flex items-center justify-end gap-2">
         <span id="header-connection-badge-mobile" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border border-white/25 bg-white/10 text-white whitespace-nowrap shrink-0">
           <span class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
           <span>Mendeteksi...</span>
@@ -1619,6 +1619,12 @@
       return String(name || 'AK').substring(0, 2).toUpperCase();
     }
 
+    function getFirstTwoNames(name) {
+      const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return '';
+      return words.slice(0, 2).join(' ');
+    }
+
     function applyAppIdentityUI() {
       const appName = (state.config?.namaAplikasi || 'AbsenKu Pro').trim();
       const appSubtitle = (state.config?.subjudulAplikasi !== undefined && state.config?.subjudulAplikasi !== null)
@@ -2346,7 +2352,7 @@
       document.getElementById('app-shell').classList.remove('hidden');
 
       const u = state.currentUser;
-      const shortName = String(u.nama || u.userId || '').trim().split(/\s+/)[0];
+      const shortName = getFirstTwoNames(u.nama || u.userId || '');
       const userBadgeText = `${shortName} • Karyawan`;
       document.getElementById('header-user-badge').textContent = userBadgeText;
       const mobileBadge = document.getElementById('header-user-badge-mobile');
@@ -3362,7 +3368,7 @@
       const isSuper = state.role === 'superadmin';
       const userLabel = isSuper
         ? `${String(state.currentUser.email || '').split('@')[0]} • Super Admin`
-        : `${String(state.currentUser.nama || state.currentUser.adminId || '').trim().split(/\s+/)[0]} • Admin Cabang`;
+        : `${getFirstTwoNames(state.currentUser.nama || state.currentUser.adminId || '')} • Admin Cabang`;
       document.getElementById('header-user-badge').textContent = userLabel;
       const mobileBadge = document.getElementById('header-user-badge-mobile');
       if (mobileBadge) mobileBadge.textContent = userLabel;
