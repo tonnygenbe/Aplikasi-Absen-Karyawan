@@ -196,7 +196,7 @@
           </div>
         </div>
         <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          <span id="header-connection-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border border-white/25 bg-white/10 text-white whitespace-nowrap" title="Status Koneksi Data">
+          <span id="header-connection-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border border-white/25 bg-white/10 text-white whitespace-nowrap" title="Status Koneksi Data">
             <span class="w-2 h-2 rounded-full bg-slate-300"></span>
             <span class="hidden md:inline">Mendeteksi...</span>
           </span>
@@ -205,9 +205,13 @@
           <button onclick="handleLogout()" class="px-2.5 sm:px-3 py-1.5 bg-rose-950/70 hover:bg-rose-950 border border-rose-300/30 text-[11px] sm:text-xs font-semibold rounded-lg transition whitespace-nowrap">Keluar</button>
         </div>
       </div>
-      <!-- Baris Khusus Nama User di Layar HP agar Tidak Berhimpitan -->
-      <div class="sm:hidden px-3 pb-1.5 pt-0.5 border-t border-white/10 flex items-center justify-end">
-        <span id="header-user-badge-mobile" class="text-[10px] text-blue-100 font-semibold truncate"></span>
+      <!-- Baris Khusus Status Koneksi & Nama User di Layar HP agar Subjudul Tidak Terpotong -->
+      <div class="sm:hidden px-3 pb-1.5 pt-1 border-t border-white/10 flex items-center justify-between gap-2">
+        <span id="header-connection-badge-mobile" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border border-white/25 bg-white/10 text-white whitespace-nowrap shrink-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
+          <span>Mendeteksi...</span>
+        </span>
+        <span id="header-user-badge-mobile" class="text-[10px] text-blue-100 font-semibold truncate text-right"></span>
       </div>
     </header>
 
@@ -1662,6 +1666,7 @@
       const isOnline = navigator.onLine;
       const loginBadge = document.getElementById('login-connection-badge');
       const headerBadge = document.getElementById('header-connection-badge');
+      const headerBadgeMobile = document.getElementById('header-connection-badge-mobile');
 
       let dotCls = 'bg-emerald-400 animate-pulse';
       let pillCls = 'bg-emerald-500/20 border-emerald-300/40 text-emerald-100';
@@ -1689,9 +1694,14 @@
         loginBadge.innerHTML = `<span class="w-2 h-2 rounded-full ${dotCls}"></span><span>${labelFull}</span>`;
       }
       if (headerBadge) {
-        headerBadge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap ${pillCls}`;
+        headerBadge.className = `hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap ${pillCls}`;
         headerBadge.title = tooltip;
-        headerBadge.innerHTML = `<span class="w-2 h-2 rounded-full ${dotCls}"></span><span class="hidden sm:inline">${labelFull}</span><span class="sm:hidden">${labelShort}</span>`;
+        headerBadge.innerHTML = `<span class="w-2 h-2 rounded-full ${dotCls}"></span><span>${labelFull}</span>`;
+      }
+      if (headerBadgeMobile) {
+        headerBadgeMobile.className = `inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap shrink-0 ${pillCls}`;
+        headerBadgeMobile.title = tooltip;
+        headerBadgeMobile.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotCls}"></span><span>${labelShort}</span>`;
       }
     }
 
