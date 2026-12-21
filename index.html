@@ -423,6 +423,31 @@
           <h3 class="font-bold text-base text-slate-900">Log Kehadiran Pribadi</h3>
           <input type="month" id="emp-history-month" onchange="renderEmployeeHistory()" class="w-full sm:w-auto min-w-[160px] px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white" />
         </div>
+
+        <!-- Ringkasan Rekapitulasi Akumulasi Waktu Pribadi Karyawan -->
+        <div id="emp-history-recap-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+            <span class="text-[11px] font-semibold text-amber-800 block">Terlambat</span>
+            <strong id="emp-recap-late-dur" class="text-sm sm:text-base font-extrabold text-amber-900 block mt-0.5">0 Menit</strong>
+            <span id="emp-recap-late-cnt" class="text-[10px] text-amber-700 font-medium">0x kejadian</span>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200">
+            <span class="text-[11px] font-semibold text-rose-800 block">Pulang Cepat</span>
+            <strong id="emp-recap-early-dur" class="text-sm sm:text-base font-extrabold text-rose-900 block mt-0.5">0 Menit</strong>
+            <span id="emp-recap-early-cnt" class="text-[10px] text-rose-700 font-medium">0x kejadian</span>
+          </div>
+          <div class="p-3 rounded-xl bg-blue-50 border border-blue-200">
+            <span class="text-[11px] font-semibold text-blue-800 block">Izin Jam Kerja</span>
+            <strong id="emp-recap-mid-dur" class="text-sm sm:text-base font-extrabold text-blue-900 block mt-0.5">0 Menit</strong>
+            <span id="emp-recap-mid-cnt" class="text-[10px] text-blue-700 font-medium">0x kejadian</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900 text-white border border-slate-800">
+            <span class="text-[11px] font-semibold text-slate-300 block">Total Waktu</span>
+            <strong id="emp-recap-total-dur" class="text-sm sm:text-base font-extrabold text-white block mt-0.5">0 Menit</strong>
+            <span id="emp-recap-total-cnt" class="text-[10px] text-slate-300 font-medium">Akumulasi bulan ini</span>
+          </div>
+        </div>
+
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
@@ -563,28 +588,54 @@
             </div>
           </div>
 
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
+          <div class="overflow-x-auto -mx-2 px-2 sm:mx-0 sm:px-0">
+            <table class="w-full min-w-[780px] text-left border-collapse text-[11px] sm:text-xs">
               <thead>
                 <tr class="bg-slate-100 text-slate-700 border-b border-slate-300">
-                  <th id="th-check-all-att" class="hidden p-3 w-10 text-center no-print">
+                  <th id="th-check-all-att" class="hidden px-2.5 py-2.5 sm:p-3 w-10 text-center no-print">
                     <input type="checkbox" id="check-all-att" onchange="toggleSelectAllAttendance(this)" class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" title="Pilih semua absensi di halaman ini" />
                   </th>
-                  <th class="p-3 font-bold">Tanggal</th>
-                  <th class="p-3 font-bold">Karyawan</th>
-                  <th class="p-3 font-bold">Cabang</th>
-                  <th class="p-3 font-bold">Masuk</th>
-                  <th class="p-3 font-bold">Pulang</th>
-                  <th class="p-3 font-bold">Status</th>
-                  <th class="p-3 font-bold">Durasi Terlambat / Pulang Cepat</th>
-                  <th class="p-3 font-bold no-print">Swafoto</th>
-                  <th class="p-3 font-bold text-right no-print">Aksi</th>
+                  <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap">Tanggal</th>
+                  <th class="px-2.5 py-2.5 sm:p-3 font-bold min-w-[160px] whitespace-nowrap">Karyawan</th>
+                  <th class="px-2.5 py-2.5 sm:p-3 font-bold min-w-[130px] whitespace-nowrap">Cabang</th>
+                  <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Masuk</th>
+                  <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Pulang</th>
+                  <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Status</th>
+                  <th class="px-2.5 py-2.5 sm:p-3 font-bold min-w-[140px] whitespace-nowrap">Keterangan Waktu</th>
+                  <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center no-print">Swafoto</th>
+                  <th class="px-2.5 py-2.5 sm:p-3 font-bold text-right whitespace-nowrap no-print">Aksi</th>
                 </tr>
               </thead>
               <tbody id="adm-report-tbody" class="divide-y divide-slate-200"></tbody>
             </table>
           </div>
           <div id="adm-report-pagination" class="no-print flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-100"></div>
+
+          <!-- REKAPITULASI AKUMULASI WAKTU PER KARYAWAN (TERLAMBAT, PULANG CEPAT & IZIN JAM KERJA) -->
+          <div class="pt-4 border-t border-slate-200 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 class="font-bold text-sm text-slate-900">Rekapitulasi Akumulasi Waktu per Karyawan</h4>
+                <p class="text-[11px] text-slate-500">Total kejadian dan durasi Terlambat, Pulang Cepat, serta Izin Saat Jam Kerja sesuai filter aktif</p>
+              </div>
+              <span id="recap-summary-badge" class="inline-block px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">0 Karyawan</span>
+            </div>
+            <div class="overflow-x-auto -mx-2 px-2 sm:mx-0 sm:px-0">
+              <table class="w-full min-w-[680px] text-left border-collapse text-[11px] sm:text-xs">
+                <thead>
+                  <tr class="bg-gradient-to-r from-rose-900 via-red-800 to-blue-900 text-white">
+                    <th class="px-2.5 py-2.5 sm:p-3 font-bold min-w-[160px] whitespace-nowrap rounded-tl-lg">Karyawan</th>
+                    <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap">Cabang</th>
+                    <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Terlambat</th>
+                    <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Pulang Cepat</th>
+                    <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Izin Jam Kerja</th>
+                    <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center rounded-tr-lg">Total Waktu</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-report-recap-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <!-- PANEL 2: LAPORAN DETAIL KARYAWAN IZIN KELUAR SAAT JAM KERJA -->
@@ -3161,6 +3212,58 @@
         .filter(a => !monthFilter || a.tanggal.startsWith(monthFilter))
         .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
 
+      // Hitung rekapitulasi pribadi (Terlambat, Pulang Cepat, Izin Jam Kerja & Total Waktu)
+      let lateCount = 0, lateMins = 0;
+      let earlyCount = 0, earlyMins = 0;
+      let midCount = 0, midMins = 0;
+
+      const empBranch = state.branches[0] || {};
+      const schedIn = timeToMinutes(empBranch.jamMasuk || '08:00');
+      const schedOut = timeToMinutes(empBranch.jamPulang || '17:00');
+
+      filtered.forEach(a => {
+        const branch = state.branches.find(b => b.branchId === a.cabangId) || empBranch;
+        const bSchedIn = timeToMinutes(branch?.jamMasuk || '08:00') ?? schedIn;
+        const bSchedOut = timeToMinutes(branch?.jamPulang || '17:00') ?? schedOut;
+        const actIn = timeToMinutes(a.jamMasuk);
+        const actOut = timeToMinutes(a.jamPulang);
+
+        if (bSchedIn !== null && actIn !== null && actIn > bSchedIn) {
+          lateCount += 1;
+          lateMins += (actIn - bSchedIn);
+        }
+        if (bSchedOut !== null && actOut !== null && actOut < bSchedOut) {
+          earlyCount += 1;
+          earlyMins += (bSchedOut - actOut);
+        }
+      });
+
+      const empMidLeaves = (state.leaves || []).filter(l => {
+        if (l.jenisIzin !== 'Izin Jam Kerja') return false;
+        if (l.statusApproval === 'Ditolak') return false;
+        return !monthFilter || (l.tanggal && l.tanggal.startsWith(monthFilter));
+      });
+
+      empMidLeaves.forEach(l => {
+        const tOut = timeToMinutes(l.jamKeluar);
+        const hasActual = l.jamAktualKembali && l.jamAktualKembali !== '-';
+        const tBack = timeToMinutes(hasActual ? l.jamAktualKembali : l.estimasiKembali);
+        midCount += 1;
+        if (tOut !== null && tBack !== null && tBack > tOut) {
+          midMins += (tBack - tOut);
+        }
+      });
+
+      const totalMins = lateMins + earlyMins + midMins;
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt('emp-recap-late-dur', lateMins > 0 ? formatMinutesReadable(lateMins) : '0 Menit');
+      setTxt('emp-recap-late-cnt', `${lateCount}x kejadian`);
+      setTxt('emp-recap-early-dur', earlyMins > 0 ? formatMinutesReadable(earlyMins) : '0 Menit');
+      setTxt('emp-recap-early-cnt', `${earlyCount}x kejadian`);
+      setTxt('emp-recap-mid-dur', midMins > 0 ? formatMinutesReadable(midMins) : '0 Menit');
+      setTxt('emp-recap-mid-cnt', `${midCount}x kejadian`);
+      setTxt('emp-recap-total-dur', totalMins > 0 ? formatMinutesReadable(totalMins) : '0 Menit');
+
       if (!filtered.length) {
         tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">Tidak ada data absensi pada bulan ini.</td></tr>`;
         return;
@@ -3748,45 +3851,53 @@
       if (thCheckAll) thCheckAll.classList.toggle('hidden', !isSuper);
 
       if (!meta.pagedItems.length) {
-        tbody.innerHTML = `<tr><td colspan="${isSuper ? 10 : 9}" class="p-8 text-center text-slate-400">Tidak ada data absensi pada rentang filter ini.</td></tr>`;
-        updateSelectedAttUI();
-        return;
+        tbody.innerHTML = `<tr><td colspan="${isSuper ? 10 : 9}" class="p-6 text-center text-slate-400">Tidak ada data absensi pada rentang filter ini.</td></tr>`;
+      } else {
+        tbody.innerHTML = meta.pagedItems.map(a => {
+          const isChecked = selectedAttendanceIds.has(a.id);
+          return `
+            <tr class="hover:bg-slate-50 ${isChecked ? 'bg-rose-50/60' : ''}">
+              ${isSuper ? `
+              <td class="px-2.5 py-2.5 sm:p-3 text-center no-print">
+                <input type="checkbox" class="att-row-checkbox w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                  data-attid="${a.id}" ${isChecked ? 'checked' : ''}
+                  onchange="toggleSelectAttendance('${a.id}', this.checked)" />
+              </td>` : ''}
+              <td class="px-2.5 py-2.5 sm:p-3 font-medium whitespace-nowrap">${formatDateID(a.tanggal)}</td>
+              <td class="px-2.5 py-2.5 sm:p-3 min-w-[160px]">
+                <strong class="block text-slate-900 whitespace-nowrap">${a.nama}</strong>
+                <span class="block text-[10px] text-slate-500 whitespace-nowrap">${a.userId} • ${a.divisi || '-'}</span>
+              </td>
+              <td class="px-2.5 py-2.5 sm:p-3 whitespace-nowrap">${a.cabangNama}</td>
+              <td class="px-2.5 py-2.5 sm:p-3 font-bold text-emerald-700 text-center whitespace-nowrap">${formatTime24(a.jamMasuk)}</td>
+              <td class="px-2.5 py-2.5 sm:p-3 font-bold text-blue-700 text-center whitespace-nowrap">${formatTime24(a.jamPulang)}</td>
+              <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${a.statusMasuk === 'Terlambat' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}">${a.statusMasuk}</span>
+              </td>
+              <td class="px-2.5 py-2.5 sm:p-3 whitespace-nowrap">${getAttendanceDeviationBadgeHtml(a)}</td>
+              <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap no-print">
+                <div class="inline-flex items-center gap-1.5">
+                  ${a.fotoMasuk ? `<button type="button" onclick="previewImage('${a.fotoMasuk}')" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold hover:bg-blue-100">Masuk</button>` : ''}
+                  ${a.fotoPulang ? `<button type="button" onclick="previewImage('${a.fotoPulang}')" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold hover:bg-emerald-100">Pulang</button>` : ''}
+                  ${(!a.fotoMasuk && !a.fotoPulang) ? `<span class="text-slate-400 text-[10px]">-</span>` : ''}
+                </div>
+              </td>
+              <td class="px-2.5 py-2.5 sm:p-3 text-right whitespace-nowrap no-print">
+                ${isSuper ? `
+                  <div class="inline-flex items-center gap-1">
+                    <button type="button" onclick="openEditAttendanceModal('${a.id}')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[10px] font-bold transition">Edit</button>
+                    <button type="button" onclick="deleteSingleAttendance('${a.id}')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-[10px] font-bold transition">Hapus</button>
+                  </div>
+                ` : `<span class="text-[10px] text-slate-400">-</span>`}
+              </td>
+            </tr>
+          `;
+        }).join('');
       }
 
-      tbody.innerHTML = meta.pagedItems.map(a => {
-        const isChecked = selectedAttendanceIds.has(a.id);
-        return `
-        <tr class="hover:bg-slate-50 ${isChecked ? 'bg-rose-50/60' : ''}">
-          ${isSuper ? `
-          <td class="p-3 text-center no-print">
-            <input type="checkbox" class="att-row-checkbox w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
-              data-attid="${a.id}" ${isChecked ? 'checked' : ''}
-              onchange="toggleSelectAttendance('${a.id}', this.checked)" />
-          </td>` : ''}
-          <td class="p-3 font-medium whitespace-nowrap">${formatDateID(a.tanggal)}</td>
-          <td class="p-3"><strong>${a.nama}</strong><br><span class="text-[10px] text-slate-400">${a.userId} • ${a.divisi}</span></td>
-          <td class="p-3">${a.cabangNama}</td>
-          <td class="p-3 font-bold">${formatTime24(a.jamMasuk)}</td>
-          <td class="p-3 font-bold">${formatTime24(a.jamPulang)}</td>
-          <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${a.statusMasuk === 'Terlambat' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}">${a.statusMasuk}</span></td>
-          <td class="p-3">${getAttendanceDeviationBadgeHtml(a)}</td>
-          <td class="p-3 no-print">
-            ${a.fotoMasuk ? `<button onclick="previewImage('${a.fotoMasuk}')" class="text-blue-600 font-semibold hover:underline mr-2">Masuk</button>` : ''}
-            ${a.fotoPulang ? `<button onclick="previewImage('${a.fotoPulang}')" class="text-emerald-600 font-semibold hover:underline">Pulang</button>` : ''}
-          </td>
-          <td class="p-3 text-right no-print whitespace-nowrap space-x-1">
-            ${isSuper ? `
-              <button type="button" onclick="openEditAttendanceModal('${a.id}')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-[10px] font-bold transition">Edit</button>
-              <button type="button" onclick="deleteSingleAttendance('${a.id}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[10px] font-bold transition">Hapus</button>
-            ` : `<span class="text-[10px] text-slate-400">-</span>`}
-          </td>
-        </tr>
-      `;
-      }).join('');
+      renderEmployeeTimeRecap(rows, start, end, branchSel, empSel);
       updateSelectedAttUI();
     };
-
-    const selectedAttendanceIds = new Set();
 
     function updateSelectedAttUI() {
       const isSuper = state.role === 'superadmin';
@@ -4008,7 +4119,6 @@
                     : l.statusApproval === 'Ditolak' ? 'bg-rose-100 text-rose-700'
                     : 'bg-amber-100 text-amber-700';
         const isChecked = selectedMidLeaveIds.has(l.id);
-
         return `
           <tr class="hover:bg-slate-50 align-top ${isChecked ? 'bg-rose-50/60' : ''}">
             ${isSuper ? `
@@ -4042,115 +4152,113 @@
       updateSelectedMidLeaveUI();
     };
 
-    const selectedMidLeaveIds = new Set();
+    function renderEmployeeTimeRecap(attRows, start, end, branchSel, empSel) {
+      const tbody = document.getElementById('adm-report-recap-tbody');
+      const badgeEl = document.getElementById('recap-summary-badge');
+      if (!tbody) return;
 
-    function updateSelectedMidLeaveUI() {
-      const isSuper = state.role === 'superadmin';
-      const count = isSuper ? selectedMidLeaveIds.size : 0;
-      const btnSelected = document.getElementById('btn-delete-selected-ml');
-      const countEl = document.getElementById('selected-ml-count');
-      if (countEl) countEl.textContent = count;
-      if (btnSelected) {
-        btnSelected.classList.toggle('hidden', !isSuper);
-        btnSelected.disabled = count === 0;
-      }
-
-      const pageCheckboxes = Array.from(document.querySelectorAll('.ml-row-checkbox'));
-      const checkAll = document.getElementById('check-all-ml');
-      if (checkAll) {
-        if (!pageCheckboxes.length) {
-          checkAll.checked = false;
-          checkAll.indeterminate = false;
-        } else {
-          const checkedCount = pageCheckboxes.filter(cb => cb.checked).length;
-          checkAll.checked = checkedCount === pageCheckboxes.length;
-          checkAll.indeterminate = checkedCount > 0 && checkedCount < pageCheckboxes.length;
+      const map = new Map();
+      const getOrCreate = (userId, nama, divisi, cabangId, cabangNama) => {
+        if (!map.has(userId)) {
+          const empObj = state.users.find(u => u.userId === userId);
+          map.set(userId, {
+            userId,
+            nama: nama || empObj?.nama || userId,
+            divisi: divisi || empObj?.divisi || '-',
+            cabangId: cabangId || empObj?.cabangId || '',
+            cabangNama: cabangNama || empObj?.cabangNama || '-',
+            lateCount: 0,
+            lateMins: 0,
+            earlyCount: 0,
+            earlyMins: 0,
+            midLeaveCount: 0,
+            midLeaveMins: 0
+          });
         }
-      }
-    }
+        return map.get(userId);
+      };
 
-    window.toggleSelectMidLeave = (mlId, isChecked) => {
-      if (isChecked) selectedMidLeaveIds.add(mlId);
-      else selectedMidLeaveIds.delete(mlId);
-      updateSelectedMidLeaveUI();
-    };
+      // 1. Akumulasi Terlambat & Pulang Cepat dari data absensi terfilter
+      (attRows || []).forEach(a => {
+        const branch = state.branches.find(b => b.branchId === a.cabangId) || state.branches[0];
+        const schedIn = timeToMinutes(branch?.jamMasuk || '08:00');
+        const schedOut = timeToMinutes(branch?.jamPulang || '17:00');
+        const actIn = timeToMinutes(a.jamMasuk);
+        const actOut = timeToMinutes(a.jamPulang);
 
-    window.toggleSelectAllMidLeave = (masterCheckbox) => {
-      const checked = Boolean(masterCheckbox?.checked);
-      document.querySelectorAll('.ml-row-checkbox').forEach(cb => {
-        cb.checked = checked;
-        const id = cb.dataset.mlid;
-        if (id) {
-          if (checked) selectedMidLeaveIds.add(id);
-          else selectedMidLeaveIds.delete(id);
+        const rec = getOrCreate(a.userId, a.nama, a.divisi, a.cabangId, a.cabangNama);
+        if (schedIn !== null && actIn !== null && actIn > schedIn) {
+          rec.lateCount += 1;
+          rec.lateMins += (actIn - schedIn);
+        }
+        if (schedOut !== null && actOut !== null && actOut < schedOut) {
+          rec.earlyCount += 1;
+          rec.earlyMins += (schedOut - actOut);
         }
       });
-      updateSelectedMidLeaveUI();
-    };
 
-    window.deleteSingleMidLeave = async (mlId) => {
-      if (state.role !== 'superadmin') return;
-      const ok = await showConfirmModal("Hapus data izin keluar jam kerja ini?");
-      if (!ok) return;
+      // 2. Akumulasi Izin Saat Jam Kerja dari data leaves terfilter
+      const midLeaves = filterByAdminScope(state.leaves).filter(l => {
+        if (l.jenisIzin !== 'Izin Jam Kerja') return false;
+        if (l.statusApproval === 'Ditolak') return false;
+        const matchDate = (!start || l.tanggal >= start) && (!end || l.tanggal <= end);
+        const matchBranch = branchSel === 'ALL' || l.cabangId === branchSel;
+        const matchEmp = empSel === 'ALL' || l.userId === empSel;
+        return matchDate && matchBranch && matchEmp;
+      });
 
-      setLoading(true, "Menghapus Data Izin...");
-      try {
-        if (IS_LOCAL_TEMP_MODE) {
-          const store = readTempStore();
-          store.leaves = (store.leaves || []).filter(l => l.id !== mlId);
-          writeTempStore(store);
-          syncStateFromTempStore();
-        } else {
-          await deleteDoc(doc(colLeaves, mlId));
-          state.leaves = state.leaves.filter(l => l.id !== mlId);
-          renderMidLeaveDetailReport();
-          renderAdminApprovals();
-          renderAdminOverview();
+      midLeaves.forEach(l => {
+        const rec = getOrCreate(l.userId, l.nama, l.divisi, l.cabangId, l.cabangNama);
+        const tOut = timeToMinutes(l.jamKeluar);
+        const hasActual = l.jamAktualKembali && l.jamAktualKembali !== '-';
+        const tBack = timeToMinutes(hasActual ? l.jamAktualKembali : l.estimasiKembali);
+        rec.midLeaveCount += 1;
+        if (tOut !== null && tBack !== null && tBack > tOut) {
+          rec.midLeaveMins += (tBack - tOut);
         }
-        selectedMidLeaveIds.delete(mlId);
-        updateSelectedMidLeaveUI();
-        showToast("Data izin berhasil dihapus.", 'success');
-      } catch (err) {
-        showToast("Gagal menghapus data izin: " + err.message, 'error');
-      } finally {
-        setLoading(false);
+      });
+
+      const list = Array.from(map.values()).sort((a, b) => {
+        const totalA = a.lateMins + a.earlyMins + a.midLeaveMins;
+        const totalB = b.lateMins + b.earlyMins + b.midLeaveMins;
+        if (totalB !== totalA) return totalB - totalA;
+        return (a.nama || '').localeCompare(b.nama || '');
+      });
+
+      if (badgeEl) badgeEl.textContent = `${list.length} Karyawan`;
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Tidak ada data rekapitulasi waktu pada filter ini.</td></tr>`;
+        return;
       }
-    };
 
-    window.deleteSelectedMidLeave = async () => {
-      if (state.role !== 'superadmin') return;
-      const ids = Array.from(selectedMidLeaveIds);
-      if (!ids.length) return showToast("Pilih minimal satu data izin terlebih dahulu.", 'warning');
+      tbody.innerHTML = list.map(r => {
+        const totalMins = r.lateMins + r.earlyMins + r.midLeaveMins;
+        const fmt = (mins, count) => {
+          if (!count && !mins) return `<span class="text-slate-400">-</span>`;
+          return `<span class="font-bold text-slate-800">${formatMinutesReadable(mins) || '0 Menit'}</span><span class="block text-[10px] text-slate-500">${count}x kejadian</span>`;
+        };
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-2.5 py-2.5 sm:p-3 min-w-[160px]">
+              <strong class="block text-slate-900 whitespace-nowrap">${r.nama}</strong>
+              <span class="block text-[10px] text-slate-500 whitespace-nowrap">${r.userId} • ${r.divisi}</span>
+            </td>
+            <td class="px-2.5 py-2.5 sm:p-3 whitespace-nowrap">${r.cabangNama}</td>
+            <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap ${r.lateMins > 0 ? 'bg-amber-50/60' : ''}">${fmt(r.lateMins, r.lateCount)}</td>
+            <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap ${r.earlyMins > 0 ? 'bg-rose-50/60' : ''}">${fmt(r.earlyMins, r.earlyCount)}</td>
+            <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap ${r.midLeaveMins > 0 ? 'bg-blue-50/60' : ''}">${fmt(r.midLeaveMins, r.midLeaveCount)}</td>
+            <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap">
+              <span class="inline-block px-2.5 py-1 rounded-lg font-extrabold text-[11px] ${totalMins > 0 ? 'bg-slate-900 text-white' : 'bg-emerald-100 text-emerald-700'}">
+                ${totalMins > 0 ? formatMinutesReadable(totalMins) : '0 Menit'}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
 
-      const ok = await showConfirmModal(`Hapus ${ids.length} data izin keluar jam kerja yang dipilih? Data yang dihapus tidak dapat dikembalikan.`);
-      if (!ok) return;
-
-      setLoading(true, `Menghapus ${ids.length} Data Izin...`);
-      try {
-        const idSet = new Set(ids);
-        if (IS_LOCAL_TEMP_MODE) {
-          const store = readTempStore();
-          store.leaves = (store.leaves || []).filter(l => !idSet.has(l.id));
-          writeTempStore(store);
-          syncStateFromTempStore();
-        } else {
-          for (const id of ids) {
-            await deleteDoc(doc(colLeaves, id));
-          }
-          state.leaves = state.leaves.filter(l => !idSet.has(l.id));
-          renderMidLeaveDetailReport();
-          renderAdminApprovals();
-          renderAdminOverview();
-        }
-        selectedMidLeaveIds.clear();
-        updateSelectedMidLeaveUI();
-        showToast(`${ids.length} data izin berhasil dihapus.`, 'success');
-      } catch (err) {
-        showToast("Gagal menghapus data izin terpilih: " + err.message, 'error');
-      } finally {
-        setLoading(false);
-      }
-    };
+    const selectedAttendanceIds = new Set();
 
     // ==================== SUPER ADMIN: KELOLA CABANG & ADMIN CABANG ====================
     window.renderBranchAdminList = () => {
