@@ -834,6 +834,12 @@
                 </svg>
                 <span>Export PDF</span>
               </button>
+              <button type="button" id="btn-delete-selected-emp" onclick="deleteSelectedEmployees()" class="hidden px-3 py-1.5 bg-red-700 hover:bg-red-800 text-white text-[11px] font-bold rounded-lg transition inline-flex items-center gap-1 shadow-sm">
+                <span>🗑️</span> Hapus Terpilih (<span id="selected-emp-count">0</span>)
+              </button>
+              <button type="button" id="btn-delete-all-emp" onclick="deleteAllEmployees()" class="px-3 py-1.5 bg-rose-900 hover:bg-rose-950 text-white text-[11px] font-bold rounded-lg transition inline-flex items-center gap-1 shadow-sm">
+                <span>🗑️</span> Hapus Semua
+              </button>
             </div>
           </div>
 
@@ -841,6 +847,9 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="bg-slate-100 text-slate-600 border-b">
+                  <th class="p-3 w-10 text-center">
+                    <input type="checkbox" id="check-all-emp" onchange="toggleSelectAllEmployees(this)" class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" title="Pilih semua karyawan di halaman ini" />
+                  </th>
                   <th class="p-3 font-bold">ID & NIK</th>
                   <th class="p-3 font-bold">Nama & Divisi</th>
                   <th class="p-3 font-bold">No. HP</th>
@@ -4380,9 +4389,120 @@
         } else {
           await deleteDoc(doc(colUsers, userId));
         }
+        selectedEmployeeIds.delete(userId);
+        updateSelectedEmpUI();
         showToast("Karyawan berhasil dihapus.", 'success');
       } catch (err) {
         showToast("Gagal menghapus: " + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    const selectedEmployeeIds = new Set();
+
+    function updateSelectedEmpUI() {
+      const count = selectedEmployeeIds.size;
+      const btnSelected = document.getElementById('btn-delete-selected-emp');
+      const countEl = document.getElementById('selected-emp-count');
+      if (countEl) countEl.textContent = count;
+      if (btnSelected) btnSelected.classList.toggle('hidden', count === 0);
+
+      const pageCheckboxes = Array.from(document.querySelectorAll('.emp-row-checkbox'));
+      const checkAll = document.getElementById('check-all-emp');
+      if (checkAll) {
+        if (!pageCheckboxes.length) {
+          checkAll.checked = false;
+          checkAll.indeterminate = false;
+        } else {
+          const checkedCount = pageCheckboxes.filter(cb => cb.checked).length;
+          checkAll.checked = checkedCount === pageCheckboxes.length;
+          checkAll.indeterminate = checkedCount > 0 && checkedCount < pageCheckboxes.length;
+        }
+      }
+    }
+
+    window.toggleSelectEmployee = (userId, isChecked) => {
+      if (isChecked) selectedEmployeeIds.add(userId);
+      else selectedEmployeeIds.delete(userId);
+      updateSelectedEmpUI();
+    };
+
+    window.toggleSelectAllEmployees = (masterCheckbox) => {
+      const checked = Boolean(masterCheckbox?.checked);
+      document.querySelectorAll('.emp-row-checkbox').forEach(cb => {
+        cb.checked = checked;
+        const uid = cb.dataset.userid;
+        if (uid) {
+          if (checked) selectedEmployeeIds.add(uid);
+          else selectedEmployeeIds.delete(uid);
+        }
+      });
+      updateSelectedEmpUI();
+    };
+
+    window.deleteSelectedEmployees = async () => {
+      if (state.role !== 'superadmin') return;
+      const ids = Array.from(selectedEmployeeIds);
+      if (!ids.length) return showToast("Pilih minimal satu karyawan terlebih dahulu.", 'warning');
+
+      const ok = await showConfirmModal(`Hapus ${ids.length} akun karyawan yang dipilih? Data yang dihapus tidak dapat dikembalikan.`);
+      if (!ok) return;
+
+      setLoading(true, `Menghapus ${ids.length} Data Karyawan...`);
+      try {
+        if (IS_LOCAL_TEMP_MODE) {
+          const store = readTempStore();
+          const idSet = new Set(ids);
+          store.users = (store.users || []).filter(u => !idSet.has(u.userId));
+          writeTempStore(store);
+          syncStateFromTempStore();
+        } else {
+          for (const uid of ids) {
+            await deleteDoc(doc(colUsers, uid));
+          }
+        }
+        selectedEmployeeIds.clear();
+        updateSelectedEmpUI();
+        showToast(`${ids.length} karyawan berhasil dihapus.`, 'success');
+      } catch (err) {
+        showToast("Gagal menghapus karyawan terpilih: " + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    window.deleteAllEmployees = async () => {
+      if (state.role !== 'superadmin') return;
+      const targetList = getFilteredEmployees();
+      if (!targetList.length) return showToast("Tidak ada data karyawan untuk dihapus.", 'warning');
+
+      const isFiltered = Boolean((document.getElementById('search-emp-input')?.value || '').trim());
+      const msg = isFiltered
+        ? `Hapus SEMUA (${targetList.length}) data karyawan yang sesuai pencarian?`
+        : `Hapus SEMUA (${targetList.length}) data karyawan terdaftar? Tindakan ini tidak dapat dibatalkan!`;
+
+      const ok = await showConfirmModal(msg);
+      if (!ok) return;
+
+      setLoading(true, `Menghapus ${targetList.length} Data Karyawan...`);
+      try {
+        const idSet = new Set(targetList.map(u => u.userId));
+        if (IS_LOCAL_TEMP_MODE) {
+          const store = readTempStore();
+          store.users = (store.users || []).filter(u => !idSet.has(u.userId));
+          writeTempStore(store);
+          syncStateFromTempStore();
+        } else {
+          for (const u of targetList) {
+            await deleteDoc(doc(colUsers, u.userId));
+          }
+        }
+        selectedEmployeeIds.clear();
+        updateSelectedEmpUI();
+        showToast(`Berhasil menghapus ${targetList.length} data karyawan.`, 'success');
+      } catch (err) {
+        showToast("Gagal menghapus semua karyawan: " + err.message, 'error');
       } finally {
         setLoading(false);
       }
@@ -4403,16 +4523,30 @@
       const tbody = document.getElementById('adm-emp-tbody');
       const filtered = getFilteredEmployees();
 
+      // Bersihkan ID yang sudah tidak ada di daftar state.users
+      const existingIds = new Set(state.users.map(u => u.userId));
+      selectedEmployeeIds.forEach(id => {
+        if (!existingIds.has(id)) selectedEmployeeIds.delete(id);
+      });
+
       const meta = paginateItems(filtered, 'employees', targetPage);
       renderPaginationBar('adm-emp-pagination', meta, 'employees', 'renderEmployeeList', [5, 10, 20, 50]);
 
       if (!meta.pagedItems.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400">Tidak ada data karyawan.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Tidak ada data karyawan.</td></tr>`;
+        updateSelectedEmpUI();
         return;
       }
 
-      tbody.innerHTML = meta.pagedItems.map(u => `
-        <tr class="hover:bg-slate-50">
+      tbody.innerHTML = meta.pagedItems.map(u => {
+        const isChecked = selectedEmployeeIds.has(u.userId);
+        return `
+        <tr class="hover:bg-slate-50 ${isChecked ? 'bg-rose-50/60' : ''}">
+          <td class="p-3 text-center">
+            <input type="checkbox" class="emp-row-checkbox w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+              data-userid="${u.userId}" ${isChecked ? 'checked' : ''}
+              onchange="toggleSelectEmployee('${u.userId}', this.checked)" />
+          </td>
           <td class="p-3">
             <span class="font-bold text-slate-800 block">${u.userId}</span>
             <span class="text-[11px] text-slate-500 font-mono">NIK: ${u.nik || '-'}</span>
@@ -4428,16 +4562,25 @@
             <button onclick="deleteEmployee('${u.userId}')" class="text-rose-600 font-bold hover:underline">Hapus</button>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
+      updateSelectedEmpUI();
     };
 
     // ==================== IMPORT EXCEL, TEMPLATE, EXPORT EXCEL & EXPORT PDF DATA KARYAWAN ====================
+    const BRANCH_CODE_MAP = {
+      '001': 'Purya Jaya Gatsu',
+      '002': 'Purya Jaya Gudang',
+      '003': 'Purya Jaya Abianbase',
+      '004': 'Purya Jaya Kediri',
+      '005': 'Baruna Jaya'
+    };
+
     window.downloadEmployeeExcelTemplate = () => {
       if (typeof XLSX === 'undefined') {
         return showToast("Library Excel sedang dimuat, coba sesaat lagi.", 'warning');
       }
 
-      const defaultBranch = state.branches[0]?.branchId || 'CAB_DPS';
       const templateRows = [
         {
           ID_Karyawan: 'KRY003',
@@ -4445,7 +4588,7 @@
           Nama_Lengkap: 'Ketut Darmayasa',
           No_HP: '081234567890',
           Divisi: 'Operasional',
-          Kode_Cabang: defaultBranch,
+          Kode_Cabang: '001',
           PIN: '123456'
         },
         {
@@ -4454,32 +4597,29 @@
           Nama_Lengkap: 'Luh Putu Wulandari',
           No_HP: '085712345678',
           Divisi: 'Kasir & Pelayanan',
-          Kode_Cabang: defaultBranch,
+          Kode_Cabang: '002',
           PIN: '123456'
         }
       ];
 
-      const branchRefRows = state.branches.map(b => ({
-        Kode_Cabang: b.branchId,
-        Nama_Cabang: b.namaCabang,
-        Alamat: b.alamat || '-'
+      const branchRefRows = Object.entries(BRANCH_CODE_MAP).map(([kode, nama]) => ({
+        Kode_Cabang: kode,
+        Nama_Cabang: nama
       }));
 
       const wb = XLSX.utils.book_new();
       const wsTemplate = XLSX.utils.json_to_sheet(templateRows);
       wsTemplate['!cols'] = [
-        { wch: 15 }, { wch: 20 }, { wch: 25 }, { wch: 16 }, { wch: 20 }, { wch: 16 }, { wch: 12 }
+        { wch: 15 }, { wch: 20 }, { wch: 25 }, { wch: 16 }, { wch: 20 }, { wch: 14 }, { wch: 12 }
       ];
       XLSX.utils.book_append_sheet(wb, wsTemplate, 'Template_Karyawan');
 
-      if (branchRefRows.length) {
-        const wsRef = XLSX.utils.json_to_sheet(branchRefRows);
-        wsRef['!cols'] = [{ wch: 16 }, { wch: 28 }, { wch: 35 }];
-        XLSX.utils.book_append_sheet(wb, wsRef, 'Referensi_Kode_Cabang');
-      }
+      const wsRef = XLSX.utils.json_to_sheet(branchRefRows);
+      wsRef['!cols'] = [{ wch: 14 }, { wch: 28 }];
+      XLSX.utils.book_append_sheet(wb, wsRef, 'Referensi_Kode_Cabang');
 
       XLSX.writeFile(wb, 'Template_Import_Data_Karyawan.xlsx');
-      showToast("Template Excel karyawan berhasil diunduh.", 'success');
+      showToast("Template Excel karyawan (kode cabang 001–005) berhasil diunduh.", 'success');
     };
 
     window.importEmployeesFromExcel = async (event) => {
@@ -4518,12 +4658,20 @@
           const nik = norm.nik || '';
           const noHp = norm.no_hp || norm.nohp || norm.telepon || norm.hp || '';
           const divisi = norm.divisi || norm.jabatan || '-';
-          const branchInput = (norm.kode_cabang || norm.cabangid || norm.cabang || '').trim();
+          const rawBranchInput = (norm.kode_cabang || norm.cabangid || norm.cabang || '').trim();
           const rawPin = norm.pin || '';
 
+          // Normalisasi angka kode cabang Excel (misal "1" menjadi "001")
+          const normalizedCode = /^\d+$/.test(rawBranchInput)
+            ? rawBranchInput.padStart(3, '0')
+            : rawBranchInput;
+          const mappedBranchName = BRANCH_CODE_MAP[normalizedCode] || '';
+
           const matchedBranch = state.branches.find(b =>
-            b.branchId.toUpperCase() === branchInput.toUpperCase() ||
-            b.namaCabang.toLowerCase() === branchInput.toLowerCase()
+            b.branchId.toUpperCase() === normalizedCode.toUpperCase() ||
+            b.branchId.toUpperCase() === rawBranchInput.toUpperCase() ||
+            b.namaCabang.toLowerCase() === rawBranchInput.toLowerCase() ||
+            (mappedBranchName && b.namaCabang.toLowerCase().includes(mappedBranchName.toLowerCase()))
           ) || fallbackBranch;
 
           const existing = state.users.find(u => u.userId === userId);
