@@ -840,6 +840,16 @@
           <div class="glass-card p-5 rounded-2xl space-y-4">
             <h3 class="font-bold text-base text-slate-900">Tambah / Edit Akun Karyawan</h3>
             <form id="form-save-employee" class="space-y-3">
+              <!-- Pencarian Cepat Auto-Isi untuk Penempatan Multi-Cabang -->
+              <div class="relative p-3 bg-emerald-50/70 rounded-xl border border-emerald-200 space-y-1.5">
+                <label class="block text-[11px] font-bold text-emerald-900">Cari Karyawan Tersimpan (Auto-Isi Data)</label>
+                <input type="text" id="emp-quick-lookup" autocomplete="off"
+                  oninput="handleEmployeeQuickLookup(this.value)"
+                  placeholder="Ketik Nama, ID, atau NIK karyawan..."
+                  class="w-full px-3 py-2 text-xs border border-emerald-300 rounded-lg bg-white focus:ring-2 focus:ring-emerald-500 outline-none" />
+                <div id="emp-quick-lookup-results" class="hidden absolute left-3 right-3 top-[68px] z-20 max-h-48 overflow-y-auto bg-white border border-emerald-200 rounded-xl shadow-lg divide-y divide-slate-100"></div>
+                <p class="text-[10px] text-emerald-700">*Pilih karyawan untuk mengisi otomatis seluruh data & mengatur cabang tambahan.</p>
+              </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">ID Karyawan (Username Login)</label>
                 <input type="text" id="emp-form-id" required placeholder="KRY001" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl uppercase" />
@@ -861,8 +871,13 @@
                 <input type="text" id="emp-form-div" required placeholder="Operasional / Gudang / Kasir" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Penempatan Cabang</label>
-                <select id="emp-form-branch" required class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"></select>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Penempatan Cabang Utama</label>
+                <select id="emp-form-branch" required onchange="syncExtraBranchesUI()" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"></select>
+              </div>
+              <div class="p-3 bg-blue-50/70 rounded-xl border border-blue-200 space-y-2">
+                <label class="block text-xs font-bold text-blue-900">Izin Absen Cabang Tambahan (Opsional)</label>
+                <p class="text-[10px] text-blue-700 leading-relaxed">Centang cabang lain jika karyawan ini diizinkan absen di lebih dari satu cabang (mis. penugasan khusus).</p>
+                <div id="emp-form-extra-branches" class="space-y-1.5 max-h-36 overflow-y-auto pr-1"></div>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Login (Isi untuk membuat/ganti PIN)</label>
@@ -1342,11 +1357,11 @@
     // =========================================================================
     const firebaseConfig = {
       apiKey: "AIzaSyBSQWekc2GkviJHzMy3iaoUp1JM4jUKmdg",
-  authDomain: "absen-karyawan-de113.firebaseapp.com",
-  projectId: "absen-karyawan-de113",
-  storageBucket: "absen-karyawan-de113.firebasestorage.app",
-  messagingSenderId: "518692231616",
-  appId: "1:518692231616:web:2e8f81efbeaf57cbc61025"
+      authDomain: "absen-karyawan-de113.firebaseapp.com",
+      projectId: "absen-karyawan-de113",
+      storageBucket: "absen-karyawan-de113.firebasestorage.app",
+      messagingSenderId: "518692231616",
+      appId: "1:518692231616:web:2e8f81efbeaf57cbc61025"
     };
 
     const APP_ID = "absenku-pro-v1";
@@ -1676,6 +1691,17 @@
       return words.slice(0, 2).join(' ');
     }
 
+    // Helper: Mendapatkan daftar seluruh ID cabang yang diizinkan untuk seorang karyawan
+    function getAllowedBranchIds(user) {
+      if (!user) return [];
+      const set = new Set();
+      if (user.cabangId) set.add(user.cabangId);
+      if (Array.isArray(user.cabangDiizinkan)) {
+        user.cabangDiizinkan.forEach(id => { if (id) set.add(id); });
+      }
+      return Array.from(set);
+    }
+
     function applyAppIdentityUI() {
       const appName = (state.config?.namaAplikasi || 'AbsenKu Pro').trim();
       const appSubtitle = (state.config?.subjudulAplikasi !== undefined && state.config?.subjudulAplikasi !== null)
@@ -1709,9 +1735,17 @@
       if (inputName && document.activeElement !== inputName) inputName.value = appName;
       if (inputSub && document.activeElement !== inputSub) inputSub.value = appSubtitle;
 
-      // Perbarui manifest & ikon PNG PWA agar sesuai dengan nama aplikasi dan inisialnya (mis. AK)
       if (typeof injectDynamicPngManifest === 'function') {
         injectDynamicPngManifest();
+      }
+    }
+
+    function readTempStore() {
+      try {
+        const raw = localStorage.getItem(TEMP_STORE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
       }
     }
 
@@ -1791,16 +1825,8 @@
           subjudulAplikasi: "Sistem Absensi GPS, Swafoto & Perizinan Cabang"
         },
         branchAdmins: [
-          {
-            adminId: "ADM_DPS",
-            nama: "Putu Wirawan",
-            pinHash: defaultPinHash
-          },
-          {
-            adminId: "ADM_KUTA",
-            nama: "Komang Sari",
-            pinHash: defaultPinHash
-          }
+          { adminId: "ADM_DPS", nama: "Putu Wirawan", pinHash: defaultPinHash },
+          { adminId: "ADM_KUTA", nama: "Komang Sari", pinHash: defaultPinHash }
         ],
         branches: [
           {
@@ -1837,6 +1863,7 @@
             divisi: "Operasional",
             cabangId: "CAB_DPS",
             cabangNama: "Cabang Denpasar Pusat",
+            cabangDiizinkan: ["CAB_DPS", "CAB_KUTA"],
             pinHash: defaultPinHash,
             aktif: true
           },
@@ -1848,6 +1875,7 @@
             divisi: "Kasir & Pelayanan",
             cabangId: "CAB_KUTA",
             cabangNama: "Cabang Kuta Badung",
+            cabangDiizinkan: ["CAB_KUTA"],
             pinHash: defaultPinHash,
             aktif: true
           }
@@ -1929,10 +1957,12 @@
       if (state.role === 'employee' && state.currentUser) {
         const freshUser = state.users.find(u => u.userId === state.currentUser.userId);
         if (freshUser) state.currentUser = freshUser;
-        state.branches = state.branches.filter(b => b.branchId === state.currentUser.cabangId);
+        const allowedIds = getAllowedBranchIds(state.currentUser);
+        state.branches = state.branches.filter(b => allowedIds.includes(b.branchId));
         state.attendance = state.attendance.filter(a => a.userId === state.currentUser.userId);
         state.leaves = state.leaves.filter(l => l.userId === state.currentUser.userId);
         state.violations = state.violations.filter(v => v.userId === state.currentUser.userId);
+        updateEmployeeBranchHeaderUI();
         updateTodayAttendanceUI();
         renderEmployeeLeaves();
         checkActiveMidShiftLeave();
@@ -2006,7 +2036,6 @@
       showToast('Aplikasi berhasil diinstal!', 'success');
     });
 
-    // Generate ikon PNG asli (192x192 & 512x512) secara dinamis untuk memenuhi syarat installability Chrome/Edge
     function generatePwaPngIcon(size, text = 'AK') {
       const c = document.createElement('canvas');
       c.width = size;
@@ -2131,7 +2160,6 @@
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('login-view').classList.remove('hidden');
 
-      // Kosongkan dulu semua kolom form login
       document.getElementById('emp-login-id').value = '';
       document.getElementById('emp-login-pin').value = '';
       document.getElementById('badm-login-id').value = '';
@@ -2139,7 +2167,6 @@
       document.getElementById('adm-login-email').value = '';
       document.getElementById('adm-login-pass').value = '';
 
-      // Aktifkan autofill hanya jika user sudah pernah berhasil login sebelumnya
       try {
         const lastEmpId = localStorage.getItem('absenku_last_emp_id');
         if (lastEmpId) {
@@ -2168,7 +2195,6 @@
       setLoading(false);
     }
 
-    // Boot awal aplikasi (Local-First Session Check)
     async function bootstrapApp() {
       try {
         if (IS_LOCAL_TEMP_MODE) {
@@ -2398,6 +2424,26 @@
     };
 
     // ==================== INISIALISASI SESI KARYAWAN ====================
+    function updateEmployeeBranchHeaderUI() {
+      const u = state.currentUser;
+      const primary = state.branches.find(b => b.branchId === u?.cabangId) || state.branches[0];
+      const extraCount = Math.max(0, state.branches.length - 1);
+      const tagEl = document.getElementById('emp-branch-tag');
+      const shiftEl = document.getElementById('emp-shift-info');
+
+      if (tagEl) {
+        const names = state.branches.map(b => b.namaCabang).join(' • ');
+        tagEl.textContent = extraCount > 0
+          ? `Multi-Cabang (${state.branches.length}): ${names}`
+          : `Cabang: ${primary?.namaCabang || u?.cabangNama || '-'}`;
+      }
+      if (shiftEl && primary) {
+        shiftEl.textContent = extraCount > 0
+          ? `Shift Utama: ${formatTime24(primary.jamMasuk)} - ${formatTime24(primary.jamPulang)} | Izin Absen: ${state.branches.length} cabang`
+          : `Shift: ${formatTime24(primary.jamMasuk)} - ${formatTime24(primary.jamPulang)} | Radius Maks: ${primary.radiusMeter}m`;
+      }
+    }
+
     async function initEmployeeSession() {
       document.getElementById('login-view').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
@@ -2437,23 +2483,20 @@
 
       if (IS_LOCAL_TEMP_MODE) {
         syncStateFromTempStore();
-        const b = state.branches[0];
-        if (b) {
-          document.getElementById('emp-shift-info').textContent = `Shift: ${formatTime24(b.jamMasuk)} - ${formatTime24(b.jamPulang)} | Radius Maks: ${b.radiusMeter}m`;
-        }
+        updateEmployeeBranchHeaderUI();
         startCamera();
         refreshEmployeeGPS();
         return;
       }
 
-      // HEMAT QUOTA READ: Ambil 1 dokumen cabang saja (1 read)
-      if (u.cabangId) {
-        const bSnap = await getDoc(doc(colBranches, u.cabangId));
-        if (bSnap.exists()) {
-          state.branches = [bSnap.data()];
-          const b = bSnap.data();
-          document.getElementById('emp-shift-info').textContent = `Shift: ${formatTime24(b.jamMasuk)} - ${formatTime24(b.jamPulang)} | Radius Maks: ${b.radiusMeter}m`;
-        }
+      // HEMAT QUOTA READ: Ambil semua cabang yang diizinkan (cabang utama + cabang tambahan penugasan khusus)
+      const allowedBranchIds = getAllowedBranchIds(u);
+      if (allowedBranchIds.length > 0) {
+        const branchDocs = await Promise.all(
+          allowedBranchIds.map(bid => getDoc(doc(colBranches, bid)))
+        );
+        state.branches = branchDocs.filter(s => s.exists()).map(s => s.data());
+        updateEmployeeBranchHeaderUI();
       }
 
       // HEMAT QUOTA READ: Query khusus userId karyawan ini & batasi jumlah dokumen terbaru
@@ -2484,19 +2527,18 @@
       refreshEmployeeGPS();
     }
 
-    // ==================== KAMERA, GPS & ABSENSI KARYAWAN ====================
+    // ==================== KAMERA, GPS & ABSENSI KARYAWAN (MULTI-CABANG) ====================
     function drawPhotoStamp(ctx, width, height) {
       const u = state.currentUser || {};
-      const b = state.branches[0] || {};
+      const activeBranch = state.currentGPS?.branch || state.branches[0] || {};
       const tglStr = formatDateID(getTodayStr());
       const jamStr = getNowTimeStr();
       const gpsText = state.currentGPS
         ? `GPS: ${state.currentGPS.lat.toFixed(6)}, ${state.currentGPS.lng.toFixed(6)} (${state.currentGPS.distance}m)`
         : 'GPS: Koordinat belum terkunci';
-      const branchText = `Cabang: ${b.namaCabang || u.cabangNama || '-'}`;
+      const branchText = `Cabang: ${activeBranch.namaCabang || u.cabangNama || '-'}`;
       const userText = `${u.nama || 'Karyawan'} (${u.userId || '-'}) • ${tglStr} ${jamStr}`;
 
-      // Latar transparan gelap di bagian bawah foto agar teks stamp selalu jelas terbaca
       const boxHeight = 68;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
       ctx.fillRect(0, height - boxHeight, width, boxHeight);
@@ -2546,7 +2588,6 @@
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       ctx.restore();
 
-      // Tambahkan stamp waktu & lokasi pada hasil foto
       drawPhotoStamp(ctx, canvas.width, canvas.height);
 
       state.capturedPhoto = canvas.toDataURL('image/jpeg', 0.7);
@@ -2574,7 +2615,6 @@
       ctx.font = '14px sans-serif';
       ctx.fillText(`${state.currentUser?.nama || 'Karyawan'}`, 240, 180);
 
-      // Tambahkan stamp waktu & lokasi pada foto simulasi
       drawPhotoStamp(ctx, canvas.width, canvas.height);
 
       state.capturedPhoto = canvas.toDataURL('image/jpeg', 0.7);
@@ -2602,22 +2642,23 @@
         lat: Number(branch.latitude) + 0.00005,
         lng: Number(branch.longitude) + 0.00005,
         distance: 8,
-        isValid: true
+        isValid: true,
+        branch
       };
       const box = document.getElementById('gps-status-box');
       box.className = 'p-4 rounded-xl border text-xs space-y-1 bg-emerald-50 border-emerald-200 text-emerald-900';
       box.innerHTML = `
         <p class="font-bold">Lokasi GPS Simulasi Kantor Aktif</p>
+        <p>Cabang Terdeteksi: <strong>${branch.namaCabang}</strong></p>
         <p>Jarak dari titik cabang: <strong>8 meter</strong> (Maksimal: ${branch.radiusMeter} meter)</p>
         <p class="text-[11px] opacity-75">Koordinat: ${state.currentGPS.lat.toFixed(6)}, ${state.currentGPS.lng.toFixed(6)}</p>
       `;
-      showToast("Koordinat GPS disimulasikan di dalam radius kantor.", 'success');
+      showToast(`Koordinat GPS disimulasikan di ${branch.namaCabang}.`, 'success');
     };
 
     window.refreshEmployeeGPS = () => {
       const box = document.getElementById('gps-status-box');
-      const branch = state.branches[0];
-      if (!branch) {
+      if (!state.branches || !state.branches.length) {
         box.innerHTML = `<p class="text-rose-600 font-bold">Data cabang karyawan belum diatur oleh Super Admin.</p>`;
         return;
       }
@@ -2631,14 +2672,32 @@
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const { latitude, longitude } = pos.coords;
-          const dist = Math.round(calculateHaversine(latitude, longitude, Number(branch.latitude), Number(branch.longitude)));
-          const isValid = dist <= Number(branch.radiusMeter);
-          state.currentGPS = { lat: latitude, lng: longitude, distance: dist, isValid };
+          // Cek seluruh cabang yang diizinkan untuk karyawan ini, pilih yang terdekat
+          const evaluated = state.branches.map(b => {
+            const dist = Math.round(calculateHaversine(latitude, longitude, Number(b.latitude), Number(b.longitude)));
+            return { branch: b, distance: dist, isValid: dist <= Number(b.radiusMeter) };
+          }).sort((a, b) => a.distance - b.distance);
 
-          box.className = `p-4 rounded-xl border text-xs space-y-1 ${isValid ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`;
+          const validMatch = evaluated.find(e => e.isValid);
+          const best = validMatch || evaluated[0];
+          state.currentGPS = {
+            lat: latitude,
+            lng: longitude,
+            distance: best.distance,
+            isValid: best.isValid,
+            branch: best.branch
+          };
+
+          const multiNote = state.branches.length > 1
+            ? `<p class="text-[10px] opacity-80">Izin absen aktif di <strong>${state.branches.length} cabang</strong>: ${state.branches.map(b => b.namaCabang).join(', ')}</p>`
+            : '';
+
+          box.className = `p-4 rounded-xl border text-xs space-y-1 ${best.isValid ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`;
           box.innerHTML = `
-            <p class="font-bold">${isValid ? 'Lokasi Valid (Di Dalam Radius Kantor)' : 'Di Luar Jangkauan Kantor!'}</p>
-            <p>Jarak dari titik cabang: <strong>${dist} meter</strong> (Maksimal: ${branch.radiusMeter} meter)</p>
+            <p class="font-bold">${best.isValid ? 'Lokasi Valid (Di Dalam Radius Kantor)' : 'Di Luar Jangkauan Kantor!'}</p>
+            <p>${best.isValid ? 'Cabang Terdeteksi' : 'Cabang Terdekat'}: <strong>${best.branch.namaCabang}</strong></p>
+            <p>Jarak dari titik cabang: <strong>${best.distance} meter</strong> (Maksimal: ${best.branch.radiusMeter} meter)</p>
+            ${multiNote}
             <p class="text-[11px] opacity-75">Koordinat: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}</p>
           `;
         },
@@ -2670,7 +2729,7 @@
       } else {
         inEl.textContent = formatTime24(rec.jamMasuk);
         outEl.textContent = formatTime24(rec.jamPulang);
-        badgeEl.textContent = rec.statusMasuk || 'Hadir';
+        badgeEl.textContent = `${rec.statusMasuk || 'Hadir'} • ${rec.cabangNama || ''}`;
         badgeEl.className = `block text-[10px] font-bold mt-0.5 ${rec.statusMasuk === 'Terlambat' ? 'text-amber-600' : 'text-emerald-600'}`;
         btnIn.disabled = true;
         btnOut.disabled = Boolean(rec.jamPulang && rec.jamPulang !== '-');
@@ -2679,15 +2738,16 @@
 
     window.submitAttendance = async (type) => {
       const u = state.currentUser;
-      const branch = state.branches[0];
-      if (!branch) return showToast("Cabang belum terkonfigurasi.", 'error');
+      if (!state.branches || !state.branches.length) return showToast("Cabang belum terkonfigurasi.", 'error');
       if (!state.currentGPS || !state.currentGPS.isValid) {
-        return showToast("Anda berada di luar radius GPS kantor yang diizinkan!", 'error');
+        return showToast("Anda berada di luar radius GPS semua cabang yang diizinkan!", 'error');
       }
       if (!state.capturedPhoto) {
         return showToast("Silakan ambil swafoto terlebih dahulu sebelum absen!", 'warning');
       }
 
+      // Gunakan cabang yang terdeteksi valid oleh GPS (mendukung absen di cabang tambahan)
+      const branch = state.currentGPS.branch || state.branches[0];
       const today = getTodayStr();
       const nowTime = getNowTimeStr();
       const docId = `${u.userId}_${today}`;
@@ -2722,7 +2782,7 @@
           } else {
             await setDoc(doc(colAttendance, docId), payload);
           }
-          showToast(`Absen Masuk berhasil pada pukul ${nowTime} (${isLate ? 'Terlambat' : 'Tepat Waktu'})`, 'success');
+          showToast(`Absen Masuk di ${branch.namaCabang} berhasil pukul ${nowTime} (${isLate ? 'Terlambat' : 'Tepat Waktu'})`, 'success');
         } else {
           if (IS_LOCAL_TEMP_MODE) {
             const store = readTempStore();
@@ -2739,7 +2799,7 @@
               fotoPulang: state.capturedPhoto
             });
           }
-          showToast(`Absen Pulang berhasil dicatat pada pukul ${nowTime}`, 'success');
+          showToast(`Absen Pulang di ${branch.namaCabang} berhasil dicatat pukul ${nowTime}`, 'success');
         }
         retakeSelfie();
       } catch (err) {
@@ -2782,14 +2842,13 @@
     document.getElementById('form-submit-midleave').addEventListener('submit', async (e) => {
       e.preventDefault();
       const u = state.currentUser;
-      const branch = state.branches[0];
+      const branch = state.branches.find(b => b.branchId === u.cabangId) || state.branches[0];
       const tgl = document.getElementById('midleave-date').value;
       const jamKeluar = formatTime24(document.getElementById('midleave-time-out').value);
       const estKembali = formatTime24(document.getElementById('midleave-time-back').value);
       const alasan = document.getElementById('midleave-reason').value.trim();
       const file = document.getElementById('midleave-photo-file').files[0];
 
-      // Cek kuota izin harian per divisi (maksimal 2 orang untuk Tenaga Angkat, Sopir, dan Admin)
       const divName = (u.divisi || '').trim();
       const quotaDivs = ['tenaga angkat', 'sopir', 'admin'];
       const isQuotaDiv = quotaDivs.some(d => divName.toLowerCase().includes(d));
@@ -2852,7 +2911,7 @@
     document.getElementById('form-submit-leave').addEventListener('submit', async (e) => {
       e.preventDefault();
       const u = state.currentUser;
-      const branch = state.branches[0];
+      const branch = state.branches.find(b => b.branchId === u.cabangId) || state.branches[0];
       const jenisIzin = document.getElementById('leave-type').value;
       const tglStart = document.getElementById('leave-date-start').value;
       const tglEnd = document.getElementById('leave-date-end').value;
@@ -2868,7 +2927,6 @@
         return showToast(`Tanggal selesai izin/cuti tidak boleh melebihi ${formatDateID(maxDate)} atau sebelum tanggal mulai.`, 'warning');
       }
 
-      // Cek kuota izin harian per divisi (maksimal 2 orang untuk Tenaga Angkat, Sopir, dan Admin)
       const divName = (u.divisi || '').trim();
       const quotaDivs = ['tenaga angkat', 'sopir', 'admin'];
       const isQuotaDiv = quotaDivs.some(d => divName.toLowerCase().includes(d));
@@ -3212,7 +3270,6 @@
         .filter(a => !monthFilter || a.tanggal.startsWith(monthFilter))
         .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
 
-      // Hitung rekapitulasi pribadi (Terlambat, Pulang Cepat, Izin Jam Kerja & Total Waktu)
       let lateCount = 0, lateMins = 0;
       let earlyCount = 0, earlyMins = 0;
       let midCount = 0, midMins = 0;
@@ -3337,13 +3394,10 @@
       if (leave.jenisIzin === 'Izin Jam Kerja') {
         return state.managedBranchIds.includes(leave.cabangId);
       }
-      // Izin Sakit & Cuti khusus berada di Admin Purya Jaya Gatsu
       return isPuryaJayaGatsuAdmin();
     }
 
     function attachScopedAdminListeners(branchIdsScope) {
-      // HEMAT QUOTA READ: Batasi absensi real-time hanya 7 hari terakhir (untuk Overview & Grafik 7 Hari)
-      // sedangkan laporan rentang tanggal lama diambil on-demand saat filter tanggal diubah!
       const sevenDaysAgo = getPastDateStr(7);
       const hasBranchScope = Array.isArray(branchIdsScope) && branchIdsScope.length > 0 && branchIdsScope.length <= 10;
       const isGatsuAdmin = isPuryaJayaGatsuAdmin();
@@ -3356,7 +3410,6 @@
         ? query(colAttendance, where("cabangId", "in", branchIdsScope), where("tanggal", ">=", sevenDaysAgo), limit(150))
         : query(colAttendance, where("tanggal", ">=", sevenDaysAgo), limit(250));
 
-      // Jika Admin Purya Jaya Gatsu, tarik izin lintas cabang agar Sakit/Cuti semua cabang terlihat
       const qRecentLeaves = (hasBranchScope && !isGatsuAdmin)
         ? query(colLeaves, where("cabangId", "in", branchIdsScope), limit(80))
         : query(colLeaves, limit(100));
@@ -3378,7 +3431,7 @@
 
       const unsubAtt = onSnapshot(qRecentAtt, (snap) => {
         state.attendance = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        state.queryCache.attRangeKey = ''; // Invalidasi cache laporan saat ada absen baru
+        state.queryCache.attRangeKey = '';
         scheduleRender('att', () => {
           renderAdminOverview();
           renderAdminReports();
@@ -3388,7 +3441,7 @@
 
       const unsubLeaves = onSnapshot(qRecentLeaves, (snap) => {
         state.leaves = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-        state.queryCache.mlRangeKey = ''; // Invalidasi cache izin jam kerja
+        state.queryCache.mlRangeKey = '';
         scheduleRender('leaves', () => {
           renderAdminOverview();
           renderAdminApprovals();
@@ -3419,7 +3472,6 @@
         return;
       }
 
-      // HEMAT QUOTA READ: Ambil data master (cabang & admin cabang) sekali via getDocs()
       const [badmSnap, branchSnap] = await Promise.all([
         getDocs(colBranchAdmins),
         getDocs(colBranches)
@@ -3444,7 +3496,6 @@
         return;
       }
 
-      // HEMAT QUOTA READ: Ambil data cabang sekali via getDocs()
       const branchSnap = await getDocs(colBranches);
       state.branches = branchSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       const managed = state.branches.filter(b => (b.adminId || '').toUpperCase() === adminData.adminId);
@@ -3496,7 +3547,6 @@
         vioListCard.classList.toggle('lg:col-span-3', !isSuper);
       }
 
-      // Tampilkan tombol Export PDF pada menu Laporan Absensi khusus Super Admin
       document.getElementById('btn-export-att-pdf')?.classList.toggle('hidden', !isSuper);
       document.getElementById('btn-export-midleave-pdf')?.classList.toggle('hidden', !isSuper);
 
@@ -3786,6 +3836,9 @@
     });
 
     // ==================== LAPORAN ABSENSI & LAPORAN DETAIL IZIN JAM KERJA ====================
+    const selectedAttendanceIds = new Set();
+    const selectedMidLeaveIds = new Set();
+
     window.switchReportSubTab = (subTab) => {
       const isAtt = subTab === 'attendance';
       document.getElementById('rep-panel-attendance').classList.toggle('hidden', !isAtt);
@@ -3814,8 +3867,6 @@
       let sourceRows = state.attendance;
       const sevenDaysAgo = getPastDateStr(7);
 
-      // HEMAT QUOTA READ: Jika user memilih rentang tanggal lebih lama dari 7 hari terakhir di mode Firestore,
-      // tarik sekali via getDocs() dengan cache (bukan listener real-time seluruh koleksi)
       if (!IS_LOCAL_TEMP_MODE && start && start < sevenDaysAgo) {
         const rangeKey = `${start}_${end || getTodayStr()}_${branchSel}`;
         if (state.queryCache.attRangeKey === rangeKey) {
@@ -4007,6 +4058,112 @@
       }
     };
 
+    function updateSelectedMidLeaveUI() {
+      const isSuper = state.role === 'superadmin';
+      const count = isSuper ? selectedMidLeaveIds.size : 0;
+      const btnSelected = document.getElementById('btn-delete-selected-ml');
+      const countEl = document.getElementById('selected-ml-count');
+      if (countEl) countEl.textContent = count;
+      if (btnSelected) {
+        btnSelected.classList.toggle('hidden', !isSuper);
+        btnSelected.disabled = count === 0;
+      }
+
+      const pageCheckboxes = Array.from(document.querySelectorAll('.ml-row-checkbox'));
+      const checkAll = document.getElementById('check-all-ml');
+      if (checkAll) {
+        if (!pageCheckboxes.length) {
+          checkAll.checked = false;
+          checkAll.indeterminate = false;
+        } else {
+          const checkedCount = pageCheckboxes.filter(cb => cb.checked).length;
+          checkAll.checked = checkedCount === pageCheckboxes.length;
+          checkAll.indeterminate = checkedCount > 0 && checkedCount < pageCheckboxes.length;
+        }
+      }
+    }
+
+    window.toggleSelectMidLeave = (mlId, isChecked) => {
+      if (isChecked) selectedMidLeaveIds.add(mlId);
+      else selectedMidLeaveIds.delete(mlId);
+      updateSelectedMidLeaveUI();
+    };
+
+    window.toggleSelectAllMidLeave = (masterCheckbox) => {
+      const checked = Boolean(masterCheckbox?.checked);
+      document.querySelectorAll('.ml-row-checkbox').forEach(cb => {
+        cb.checked = checked;
+        const id = cb.dataset.mlid;
+        if (id) {
+          if (checked) selectedMidLeaveIds.add(id);
+          else selectedMidLeaveIds.delete(id);
+        }
+      });
+      updateSelectedMidLeaveUI();
+    };
+
+    window.deleteSingleMidLeave = async (mlId) => {
+      if (state.role !== 'superadmin') return;
+      const ok = await showConfirmModal("Hapus data izin jam kerja ini?");
+      if (!ok) return;
+
+      setLoading(true, "Menghapus Data Izin Jam Kerja...");
+      try {
+        if (IS_LOCAL_TEMP_MODE) {
+          const store = readTempStore();
+          store.leaves = (store.leaves || []).filter(l => l.id !== mlId);
+          writeTempStore(store);
+          syncStateFromTempStore();
+        } else {
+          await deleteDoc(doc(colLeaves, mlId));
+          state.leaves = state.leaves.filter(l => l.id !== mlId);
+          renderMidLeaveDetailReport();
+          renderAdminOverview();
+        }
+        selectedMidLeaveIds.delete(mlId);
+        updateSelectedMidLeaveUI();
+        showToast("Data izin jam kerja berhasil dihapus.", 'success');
+      } catch (err) {
+        showToast("Gagal menghapus data izin: " + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    window.deleteSelectedMidLeave = async () => {
+      if (state.role !== 'superadmin') return;
+      const ids = Array.from(selectedMidLeaveIds);
+      if (!ids.length) return showToast("Pilih minimal satu data izin terlebih dahulu.", 'warning');
+
+      const ok = await showConfirmModal(`Hapus ${ids.length} data izin jam kerja yang dipilih?`);
+      if (!ok) return;
+
+      setLoading(true, `Menghapus ${ids.length} Data Izin...`);
+      try {
+        const idSet = new Set(ids);
+        if (IS_LOCAL_TEMP_MODE) {
+          const store = readTempStore();
+          store.leaves = (store.leaves || []).filter(l => !idSet.has(l.id));
+          writeTempStore(store);
+          syncStateFromTempStore();
+        } else {
+          for (const id of ids) {
+            await deleteDoc(doc(colLeaves, id));
+          }
+          state.leaves = state.leaves.filter(l => !idSet.has(l.id));
+          renderMidLeaveDetailReport();
+          renderAdminOverview();
+        }
+        selectedMidLeaveIds.clear();
+        updateSelectedMidLeaveUI();
+        showToast(`${ids.length} data izin jam kerja berhasil dihapus.`, 'success');
+      } catch (err) {
+        showToast("Gagal menghapus data izin terpilih: " + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    };
+
     window.openEditAttendanceModal = (attId) => {
       if (state.role !== 'superadmin') {
         return showToast("Hanya Super Admin yang dapat mengedit data kehadiran.", 'error');
@@ -4178,7 +4335,6 @@
         return map.get(userId);
       };
 
-      // 1. Akumulasi Terlambat & Pulang Cepat dari data absensi terfilter
       (attRows || []).forEach(a => {
         const branch = state.branches.find(b => b.branchId === a.cabangId) || state.branches[0];
         const schedIn = timeToMinutes(branch?.jamMasuk || '08:00');
@@ -4197,7 +4353,6 @@
         }
       });
 
-      // 2. Akumulasi Izin Saat Jam Kerja dari data leaves terfilter
       const midLeaves = filterByAdminScope(state.leaves).filter(l => {
         if (l.jenisIzin !== 'Izin Jam Kerja') return false;
         if (l.statusApproval === 'Ditolak') return false;
@@ -4257,8 +4412,6 @@
         `;
       }).join('');
     }
-
-    const selectedAttendanceIds = new Set();
 
     // ==================== SUPER ADMIN: KELOLA CABANG & ADMIN CABANG ====================
     window.renderBranchAdminList = () => {
@@ -4385,7 +4538,15 @@
       document.getElementById('report-branch-select').innerHTML = branchOptions;
       const mlRepBranch = document.getElementById('midleave-rep-branch');
       if (mlRepBranch) mlRepBranch.innerHTML = branchOptions;
-      document.getElementById('emp-form-branch').innerHTML = state.branches.map(b => `<option value="${b.branchId}">${b.namaCabang}</option>`).join('');
+
+      const empFormBranch = document.getElementById('emp-form-branch');
+      const prevPrimary = empFormBranch.value;
+      empFormBranch.innerHTML = state.branches.map(b => `<option value="${b.branchId}">${b.namaCabang}</option>`).join('');
+      if (prevPrimary && state.branches.some(b => b.branchId === prevPrimary)) {
+        empFormBranch.value = prevPrimary;
+      }
+      renderEmployeeExtraBranchCheckboxes();
+
       populateReportEmployeeSelect();
       const badmSelect = document.getElementById('branch-admin-select');
       if (badmSelect) {
@@ -4427,6 +4588,35 @@
         `;
       }).join('');
     }
+
+    function renderEmployeeExtraBranchCheckboxes(selectedIds = []) {
+      const container = document.getElementById('emp-form-extra-branches');
+      if (!container) return;
+      const primaryId = document.getElementById('emp-form-branch')?.value || '';
+      const selectedSet = new Set(selectedIds);
+
+      if (!state.branches.length) {
+        container.innerHTML = `<p class="text-[10px] text-slate-400">Belum ada data cabang.</p>`;
+        return;
+      }
+
+      container.innerHTML = state.branches.map(b => {
+        const isPrimary = b.branchId === primaryId;
+        const checked = isPrimary || selectedSet.has(b.branchId);
+        return `
+          <label class="flex items-center gap-2 text-[11px] ${isPrimary ? 'text-blue-900 font-bold' : 'text-slate-700'} cursor-pointer">
+            <input type="checkbox" class="emp-extra-branch-cb w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              value="${b.branchId}" ${checked ? 'checked' : ''} ${isPrimary ? 'disabled' : ''} />
+            <span>${b.namaCabang}${isPrimary ? ' (Cabang Utama)' : ''}</span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    window.syncExtraBranchesUI = () => {
+      const checkedIds = Array.from(document.querySelectorAll('.emp-extra-branch-cb:checked')).map(cb => cb.value);
+      renderEmployeeExtraBranchCheckboxes(checkedIds);
+    };
 
     window.fillCurrentBranchGPS = () => {
       if (!navigator.geolocation) return showToast("GPS tidak didukung browser.", 'error');
@@ -4578,14 +4768,6 @@
       document.getElementById('btn-cancel-branch-edit')?.classList.add('hidden');
     };
 
-    window.resetBranchForm = () => {
-      document.getElementById('form-save-branch').reset();
-      document.getElementById('branch-edit-id').value = '';
-      document.getElementById('branch-radius').value = 100;
-      document.getElementById('branch-time-in').value = '08:00';
-      document.getElementById('branch-time-out').value = '17:00';
-    };
-
     document.getElementById('form-save-branch').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (state.role !== 'superadmin') {
@@ -4632,7 +4814,6 @@
           } else {
             store.branches.push(payload);
           }
-          // Sinkronkan nama cabang pada karyawan yang terdaftar di cabang ini
           store.users = (store.users || []).map(u =>
             u.cabangId === branchId ? { ...u, cabangNama: namaCabang } : u
           );
@@ -4679,7 +4860,7 @@
       }
     };
 
-    // ==================== SUPER ADMIN: KELOLA KARYAWAN ====================
+    // ==================== SUPER ADMIN: KELOLA KARYAWAN (MULTI-CABANG) ====================
     document.getElementById('form-save-employee').addEventListener('submit', async (e) => {
       e.preventDefault();
       const userId = document.getElementById('emp-form-id').value.trim().toUpperCase();
@@ -4690,6 +4871,10 @@
       const cabangId = document.getElementById('emp-form-branch').value;
       const rawPin = document.getElementById('emp-form-pin').value.trim();
       const branchObj = state.branches.find(b => b.branchId === cabangId);
+
+      // Kumpulkan seluruh cabang yang diizinkan (Cabang Utama + Cabang Tambahan tercentang)
+      const extraChecked = Array.from(document.querySelectorAll('.emp-extra-branch-cb:checked')).map(cb => cb.value);
+      const cabangDiizinkan = Array.from(new Set([cabangId, ...extraChecked])).filter(Boolean);
 
       const existing = state.users.find(u => u.userId === userId);
       if (!existing && !rawPin) return showToast("PIN wajib diisi untuk karyawan baru!", 'warning');
@@ -4705,6 +4890,7 @@
           divisi,
           cabangId,
           cabangNama: branchObj ? branchObj.namaCabang : '-',
+          cabangDiizinkan,
           pinHash,
           aktif: true
         };
@@ -4722,6 +4908,7 @@
         e.target.reset();
         document.getElementById('emp-form-id').readOnly = false;
         document.getElementById('btn-cancel-emp-edit')?.classList.add('hidden');
+        renderEmployeeExtraBranchCheckboxes([]);
         showToast(`Data karyawan ${nama} (${userId}) berhasil disimpan!`, 'success');
       } catch (err) {
         showToast("Gagal menyimpan karyawan: " + err.message, 'error');
@@ -4735,7 +4922,58 @@
       if (form) form.reset();
       const idEl = document.getElementById('emp-form-id');
       if (idEl) idEl.readOnly = false;
+      const lookupInput = document.getElementById('emp-quick-lookup');
+      const lookupResults = document.getElementById('emp-quick-lookup-results');
+      if (lookupInput) lookupInput.value = '';
+      if (lookupResults) { lookupResults.innerHTML = ''; lookupResults.classList.add('hidden'); }
       document.getElementById('btn-cancel-emp-edit')?.classList.add('hidden');
+      renderEmployeeExtraBranchCheckboxes([]);
+    };
+
+    window.handleEmployeeQuickLookup = (keyword) => {
+      const resultsEl = document.getElementById('emp-quick-lookup-results');
+      if (!resultsEl) return;
+      const kw = String(keyword || '').trim().toLowerCase();
+      if (!kw) {
+        resultsEl.innerHTML = '';
+        resultsEl.classList.add('hidden');
+        return;
+      }
+
+      const matches = state.users.filter(u =>
+        (u.nama || '').toLowerCase().includes(kw) ||
+        (u.userId || '').toLowerCase().includes(kw) ||
+        (u.nik || '').toLowerCase().includes(kw)
+      ).slice(0, 8);
+
+      if (!matches.length) {
+        resultsEl.innerHTML = `<div class="p-2.5 text-[11px] text-slate-400 text-center">Karyawan tidak ditemukan.</div>`;
+        resultsEl.classList.remove('hidden');
+        return;
+      }
+
+      resultsEl.innerHTML = matches.map(u => `
+        <button type="button" onclick="selectEmployeeFromLookup('${u.userId}')"
+          class="w-full text-left px-3 py-2 hover:bg-emerald-50 transition flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="block text-xs font-bold text-slate-900 truncate">${u.nama}</span>
+            <span class="block text-[10px] text-slate-500 font-mono truncate">${u.userId}${u.nik ? ` • NIK: ${u.nik}` : ''}</span>
+          </div>
+          <span class="shrink-0 text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">${u.cabangNama || '-'}</span>
+        </button>
+      `).join('');
+      resultsEl.classList.remove('hidden');
+    };
+
+    window.selectEmployeeFromLookup = (userId) => {
+      const lookupInput = document.getElementById('emp-quick-lookup');
+      const lookupResults = document.getElementById('emp-quick-lookup-results');
+      if (lookupResults) lookupResults.classList.add('hidden');
+      const u = state.users.find(x => x.userId === userId);
+      if (u && lookupInput) {
+        lookupInput.value = `${u.nama} (${u.userId})`;
+      }
+      editEmployee(userId);
     };
 
     window.editEmployee = (userId) => {
@@ -4749,6 +4987,7 @@
       document.getElementById('emp-form-div').value = u.divisi;
       document.getElementById('emp-form-branch').value = u.cabangId;
       document.getElementById('emp-form-pin').value = '';
+      renderEmployeeExtraBranchCheckboxes(getAllowedBranchIds(u));
       document.getElementById('btn-cancel-emp-edit')?.classList.remove('hidden');
       showToast(`Mengedit ${u.nama}. Kosongkan PIN jika tidak ingin mengubah PIN lama.`, 'info');
     };
@@ -4903,7 +5142,6 @@
       const tbody = document.getElementById('adm-emp-tbody');
       const filtered = getFilteredEmployees();
 
-      // Bersihkan ID yang sudah tidak ada di daftar state.users
       const existingIds = new Set(state.users.map(u => u.userId));
       selectedEmployeeIds.forEach(id => {
         if (!existingIds.has(id)) selectedEmployeeIds.delete(id);
@@ -4920,6 +5158,10 @@
 
       tbody.innerHTML = meta.pagedItems.map(u => {
         const isChecked = selectedEmployeeIds.has(u.userId);
+        const allowedIds = getAllowedBranchIds(u).filter(id => id !== u.cabangId);
+        const extraNames = allowedIds
+          .map(id => state.branches.find(b => b.branchId === id)?.namaCabang || id)
+          .filter(Boolean);
         return `
         <tr class="hover:bg-slate-50 ${isChecked ? 'bg-rose-50/60' : ''}">
           <td class="p-3 text-center">
@@ -4936,7 +5178,10 @@
             <span class="text-[11px] text-slate-500">${u.divisi || '-'}</span>
           </td>
           <td class="p-3 font-medium text-slate-700">${u.noHp || '-'}</td>
-          <td class="p-3">${u.cabangNama || '-'}</td>
+          <td class="p-3">
+            <span class="block font-semibold text-slate-800">${u.cabangNama || '-'}</span>
+            ${extraNames.length ? `<span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold" title="Cabang Tambahan: ${extraNames.join(', ')}">+${extraNames.length} Cabang: ${extraNames.join(', ')}</span>` : ''}
+          </td>
           <td class="p-3 text-right space-x-2">
             <button onclick="editEmployee('${u.userId}')" class="text-blue-600 font-bold hover:underline">Edit</button>
             <button onclick="deleteEmployee('${u.userId}')" class="text-rose-600 font-bold hover:underline">Hapus</button>
@@ -5023,7 +5268,19 @@
 
         const defaultPinHash = await hashPin("123456");
         const fallbackBranch = state.branches[0] || { branchId: '', namaCabang: '-' };
-        const preparedUsers = [];
+        const usersToSave = [];
+        let addedCount = 0;
+        let updatedCount = 0;
+        let skippedUnchangedCount = 0;
+        let skippedDuplicateNameCount = 0;
+
+        const normText = (val) => String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const existingById = new Map(state.users.map(u => [u.userId.toUpperCase(), u]));
+        const seenNamesInDb = new Map(
+          state.users.map(u => [normText(u.nama), u.userId.toUpperCase()])
+        );
+        const seenIdsInFile = new Set();
+        const seenNamesInFile = new Set();
 
         for (const r of rawRows) {
           const norm = {};
@@ -5035,13 +5292,22 @@
           const nama = norm.nama_lengkap || norm.nama || '';
           if (!userId || !nama) continue;
 
+          const nameKey = normText(nama);
+
+          // Cegah duplikasi baris di dalam file Excel yang sama
+          if (seenIdsInFile.has(userId) || seenNamesInFile.has(nameKey)) {
+            skippedDuplicateNameCount++;
+            continue;
+          }
+          seenIdsInFile.add(userId);
+          seenNamesInFile.add(nameKey);
+
           const nik = norm.nik || '';
           const noHp = norm.no_hp || norm.nohp || norm.telepon || norm.hp || '';
           const divisi = norm.divisi || norm.jabatan || '-';
           const rawBranchInput = (norm.kode_cabang || norm.cabangid || norm.cabang || '').trim();
           const rawPin = norm.pin || '';
 
-          // Normalisasi angka kode cabang Excel (misal "1" menjadi "001")
           const normalizedCode = /^\d+$/.test(rawBranchInput)
             ? rawBranchInput.padStart(3, '0')
             : rawBranchInput;
@@ -5054,10 +5320,38 @@
             (mappedBranchName && b.namaCabang.toLowerCase().includes(mappedBranchName.toLowerCase()))
           ) || fallbackBranch;
 
-          const existing = state.users.find(u => u.userId === userId);
-          const pinHash = rawPin ? await hashPin(rawPin) : (existing?.pinHash || defaultPinHash);
+          const existing = existingById.get(userId);
 
-          preparedUsers.push({
+          // Jika ID belum ada tapi nama karyawan sudah terdaftar dengan ID lain, lewati agar tidak ganda
+          if (!existing && seenNamesInDb.has(nameKey)) {
+            skippedDuplicateNameCount++;
+            continue;
+          }
+
+          const pinHash = rawPin ? await hashPin(rawPin) : (existing?.pinHash || defaultPinHash);
+          const existingExtras = Array.isArray(existing?.cabangDiizinkan) ? existing.cabangDiizinkan : [];
+          const nextCabangDiizinkan = Array.from(new Set([matchedBranch.branchId, ...existingExtras]));
+
+          if (existing) {
+            const isChanged =
+              (existing.nik || '') !== nik ||
+              normText(existing.nama) !== nameKey ||
+              (existing.noHp || '') !== noHp ||
+              (existing.divisi || '-') !== divisi ||
+              (existing.cabangId || '') !== matchedBranch.branchId ||
+              (rawPin && existing.pinHash !== pinHash);
+
+            if (!isChanged) {
+              skippedUnchangedCount++;
+              continue;
+            }
+            updatedCount++;
+          } else {
+            addedCount++;
+            seenNamesInDb.set(nameKey, userId);
+          }
+
+          usersToSave.push({
             userId,
             nik,
             nama,
@@ -5065,30 +5359,38 @@
             divisi,
             cabangId: matchedBranch.branchId,
             cabangNama: matchedBranch.namaCabang,
+            cabangDiizinkan: nextCabangDiizinkan,
             pinHash,
             aktif: true
           });
         }
 
-        if (!preparedUsers.length) {
-          throw new Error("Tidak ada baris valid. Pastikan kolom ID_Karyawan dan Nama_Lengkap terisi.");
+        if (!usersToSave.length) {
+          showToast(
+            `Tidak ada data baru/berubah. (${skippedUnchangedCount} sama, ${skippedDuplicateNameCount} duplikat nama/ID dilewati)`,
+            'info'
+          );
+          return;
         }
 
-        setLoading(true, `Mengimpor ${preparedUsers.length} Data Karyawan...`);
+        setLoading(true, `Menyimpan ${usersToSave.length} Data Baru/Berubah...`);
 
         if (IS_LOCAL_TEMP_MODE) {
           const store = readTempStore();
-          const importedIds = new Set(preparedUsers.map(u => u.userId));
-          store.users = (store.users || []).filter(u => !importedIds.has(u.userId)).concat(preparedUsers);
+          const savedIds = new Set(usersToSave.map(u => u.userId));
+          store.users = (store.users || []).filter(u => !savedIds.has(u.userId)).concat(usersToSave);
           writeTempStore(store);
           syncStateFromTempStore();
         } else {
-          for (const u of preparedUsers) {
+          for (const u of usersToSave) {
             await setDoc(doc(colUsers, u.userId), u);
           }
         }
 
-        showToast(`Berhasil mengimpor ${preparedUsers.length} data karyawan dari Excel!`, 'success');
+        showToast(
+          `Import selesai: ${addedCount} baru, ${updatedCount} diperbarui, ${skippedUnchangedCount} sama, ${skippedDuplicateNameCount} duplikat dilewati.`,
+          'success'
+        );
       } catch (err) {
         showToast("Gagal import Excel: " + err.message, 'error');
       } finally {
@@ -5108,7 +5410,8 @@
         No_HP: u.noHp || '-',
         Divisi: u.divisi || '-',
         Kode_Cabang: u.cabangId || '-',
-        Nama_Cabang: u.cabangNama || '-'
+        Nama_Cabang: u.cabangNama || '-',
+        Cabang_Diizinkan: getAllowedBranchIds(u).join(', ')
       }));
       if (!rows.length) return showToast("Tidak ada data karyawan untuk diekspor.", 'warning');
       const wb = XLSX.utils.book_new();
@@ -5116,6 +5419,48 @@
       XLSX.utils.book_append_sheet(wb, ws, 'Data_Karyawan');
       XLSX.writeFile(wb, `Data_Karyawan_${getTodayStr()}.xlsx`);
       showToast("Data karyawan berhasil diekspor ke Excel.", 'success');
+    };
+
+    window.exportEmployeesToPDF = () => {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        return showToast("Library PDF sedang dimuat, coba sesaat lagi.", 'warning');
+      }
+      const rows = getFilteredEmployees();
+      if (!rows.length) return showToast("Tidak ada data karyawan untuk diekspor.", 'warning');
+
+      const { jsPDF } = window.jspdf;
+      const docPdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const appName = (state.config?.namaAplikasi || 'AbsenKu Pro').trim();
+
+      docPdf.setFontSize(14);
+      docPdf.setFont(undefined, 'bold');
+      docPdf.text(`Daftar Karyawan - ${appName}`, 14, 15);
+      docPdf.setFontSize(9);
+      docPdf.setFont(undefined, 'normal');
+      docPdf.text(`Dicetak pada: ${formatDateID(getTodayStr())} ${getNowTimeStr()} WITA  |  Total Karyawan: ${rows.length}`, 14, 21);
+
+      const tableBody = rows.map(u => [
+        u.userId || '-',
+        u.nik || '-',
+        u.nama || '-',
+        u.divisi || '-',
+        u.noHp || '-',
+        u.cabangNama || '-',
+        getAllowedBranchIds(u).map(id => state.branches.find(b => b.branchId === id)?.namaCabang || id).join(', ')
+      ]);
+
+      docPdf.autoTable({
+        startY: 26,
+        head: [['ID', 'NIK', 'Nama Lengkap', 'Divisi', 'No. HP', 'Cabang Utama', 'Cabang Diizinkan']],
+        body: tableBody,
+        theme: 'grid',
+        styles: { fontSize: 7.5, cellPadding: 2 },
+        headStyles: { fillColor: [127, 29, 29], textColor: 255, fontStyle: 'bold' },
+        alternateRowStyles: { fillColor: [248, 250, 252] }
+      });
+
+      docPdf.save(`Data_Karyawan_${getTodayStr()}.pdf`);
+      showToast("Data karyawan berhasil diekspor ke PDF!", 'success');
     };
 
     // ==================== EXPORT PDF LAPORAN ABSENSI (KHUSUS SUPER ADMIN) ====================
@@ -5289,6 +5634,7 @@
       docPdf.save(`Laporan_Izin_Jam_Kerja_${start || getTodayStr()}_${end || getTodayStr()}.pdf`);
       showToast("Laporan izin jam kerja berhasil diekspor ke PDF!", 'success');
     };
+
     window.populateReportEmployeeSelect = () => {
       const repSel = document.getElementById('report-employee-select');
       const mlSel = document.getElementById('midleave-rep-employee');
@@ -5658,7 +6004,6 @@
         try {
           const reg = await navigator.serviceWorker.register('./sw.js');
 
-          // Tampilkan banner HANYA jika sudah ada controller lama (bukan instalasi pertama kali)
           if (reg.waiting && navigator.serviceWorker.controller) {
             showPwaUpdateBanner(reg.waiting);
           }
