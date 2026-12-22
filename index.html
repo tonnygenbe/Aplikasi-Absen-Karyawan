@@ -448,17 +448,17 @@
           </div>
         </div>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
+        <div class="overflow-x-auto -mx-2 px-2 sm:mx-0 sm:px-0">
+          <table class="w-full min-w-[660px] text-left border-collapse text-[11px] sm:text-xs">
             <thead>
-              <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
-                <th class="p-3 font-bold">Tanggal</th>
-                <th class="p-3 font-bold">Cabang</th>
-                <th class="p-3 font-bold">Jam Masuk</th>
-                <th class="p-3 font-bold">Jam Pulang</th>
-                <th class="p-3 font-bold">Status</th>
-                <th class="p-3 font-bold">Durasi Terlambat / Pulang Cepat</th>
-                <th class="p-3 font-bold">Jarak GPS</th>
+              <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap">Tanggal</th>
+                <th class="px-2.5 py-2.5 sm:p-3 font-bold min-w-[130px] whitespace-nowrap">Cabang</th>
+                <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Masuk</th>
+                <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Pulang</th>
+                <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Status</th>
+                <th class="px-2.5 py-2.5 sm:p-3 font-bold min-w-[140px] whitespace-nowrap">Keterangan Waktu</th>
+                <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Jarak GPS</th>
               </tr>
             </thead>
             <tbody id="emp-history-tbody" class="divide-y divide-slate-100"></tbody>
@@ -3271,13 +3271,13 @@
 
       tbody.innerHTML = filtered.map(a => `
         <tr class="hover:bg-slate-50">
-          <td class="p-3 font-semibold whitespace-nowrap">${formatDateID(a.tanggal)}</td>
-          <td class="p-3">${a.cabangNama}</td>
-          <td class="p-3 font-bold text-emerald-700">${formatTime24(a.jamMasuk)}</td>
-          <td class="p-3 font-bold text-blue-700">${formatTime24(a.jamPulang)}</td>
-          <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${a.statusMasuk === 'Terlambat' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}">${a.statusMasuk}</span></td>
-          <td class="p-3">${getAttendanceDeviationBadgeHtml(a)}</td>
-          <td class="p-3 text-slate-500">${a.jarakMeter}m</td>
+          <td class="px-2.5 py-2.5 sm:p-3 font-semibold whitespace-nowrap">${formatDateID(a.tanggal)}</td>
+          <td class="px-2.5 py-2.5 sm:p-3 whitespace-nowrap">${a.cabangNama}</td>
+          <td class="px-2.5 py-2.5 sm:p-3 font-bold text-emerald-700 text-center whitespace-nowrap">${formatTime24(a.jamMasuk)}</td>
+          <td class="px-2.5 py-2.5 sm:p-3 font-bold text-blue-700 text-center whitespace-nowrap">${formatTime24(a.jamPulang)}</td>
+          <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${a.statusMasuk === 'Terlambat' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}">${a.statusMasuk}</span></td>
+          <td class="px-2.5 py-2.5 sm:p-3 whitespace-nowrap">${getAttendanceDeviationBadgeHtml(a)}</td>
+          <td class="px-2.5 py-2.5 sm:p-3 text-slate-500 text-center whitespace-nowrap">${a.jarakMeter}m</td>
         </tr>
       `).join('');
     };
