@@ -425,7 +425,12 @@
         </div>
 
         <!-- Ringkasan Rekapitulasi Akumulasi Waktu Pribadi Karyawan -->
-        <div id="emp-history-recap-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div id="emp-history-recap-cards" class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+            <span class="text-[11px] font-semibold text-emerald-800 block">Hari Kerja</span>
+            <strong id="emp-recap-work-days" class="text-sm sm:text-base font-extrabold text-emerald-900 block mt-0.5">0 Hari</strong>
+            <span class="text-[10px] text-emerald-700 font-medium">Berdasarkan absensi</span>
+          </div>
           <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
             <span class="text-[11px] font-semibold text-amber-800 block">Terlambat</span>
             <strong id="emp-recap-late-dur" class="text-sm sm:text-base font-extrabold text-amber-900 block mt-0.5">0 Menit</strong>
@@ -527,6 +532,12 @@
             <p class="text-xs text-slate-500">Admin Cabang dapat menyetujui atau menolak pengajuan karyawan di cabangnya</p>
           </div>
           <div class="flex flex-wrap gap-2">
+            <input type="text" id="filter-leave-search" oninput="renderAdminApprovals(1)" placeholder="Cari nama / ID karyawan..." class="px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 min-w-[165px]" />
+            <div class="flex items-center gap-1.5">
+              <input type="date" id="filter-leave-date-start" onchange="renderAdminApprovals(1)" title="Dari Tanggal Izin" class="px-2.5 py-2 text-xs border border-slate-300 rounded-xl bg-white" />
+              <span class="text-[11px] font-bold text-slate-400">s/d</span>
+              <input type="date" id="filter-leave-date-end" onchange="renderAdminApprovals(1)" title="Sampai Tanggal Izin" class="px-2.5 py-2 text-xs border border-slate-300 rounded-xl bg-white" />
+            </div>
             <select id="filter-leave-category" onchange="renderAdminApprovals(1)" class="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white">
               <option value="ALL">Semua Jenis Izin</option>
               <option value="Izin Jam Kerja">Izin Jam Kerja</option>
@@ -543,7 +554,26 @@
               <option value="ASC">Urutkan: Paling Awal Diajukan</option>
               <option value="DESC">Urutkan: Terbaru Diajukan</option>
             </select>
+            <button type="button" onclick="resetApprovalFilters()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold rounded-xl transition">
+              Reset Filter
+            </button>
+            <button type="button" id="btn-export-approval-pdf" onclick="exportApprovalsToPDF()" class="hidden px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-sm transition inline-flex items-center gap-1.5">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <path d="M12 18v-6"></path>
+                <path d="M9 15l3 3 3-3"></path>
+              </svg>
+              <span>Export PDF</span>
+            </button>
+            <button type="button" id="btn-delete-selected-approval" disabled onclick="deleteSelectedApprovals()" class="hidden px-3.5 py-2 bg-red-700 hover:bg-red-800 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed disabled:shadow-none text-white text-xs font-bold rounded-xl shadow-sm transition inline-flex items-center gap-1.5">
+              <span>🗑️</span> Hapus Terpilih (<span id="selected-approval-count">0</span>)
+            </button>
           </div>
+        </div>
+        <div id="approval-select-all-bar" class="hidden px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 flex items-center gap-2.5 text-xs font-bold text-slate-700">
+          <input type="checkbox" id="check-all-approval" onchange="toggleSelectAllApprovals(this)" class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" />
+          <label for="check-all-approval" class="cursor-pointer select-none">Pilih semua pengajuan izin di halaman ini</label>
         </div>
         <div id="adm-approval-list" class="flex flex-col gap-3"></div>
         <div id="adm-approval-pagination" class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2"></div>
@@ -576,6 +606,7 @@
               <select id="report-employee-select" onchange="renderAdminReports(1)" class="px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white font-semibold">
                 <option value="ALL">Semua Karyawan</option>
               </select>
+              <input type="text" id="report-search-input" oninput="renderAdminReports(1)" placeholder="Cari nama / ID / divisi..." class="px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 min-w-[165px]" />
               <button type="button" id="btn-export-att-pdf" onclick="exportAttendanceReportToPDF()" class="hidden px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-sm transition inline-flex items-center gap-1.5">
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -630,6 +661,7 @@
                   <tr class="bg-gradient-to-r from-rose-900 via-red-800 to-blue-900 text-white">
                     <th class="px-2.5 py-2.5 sm:p-3 font-bold min-w-[160px] whitespace-nowrap rounded-tl-lg">Karyawan</th>
                     <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap">Cabang</th>
+                    <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Hari Kerja</th>
                     <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Terlambat</th>
                     <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Pulang Cepat</th>
                     <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Izin Jam Kerja</th>
@@ -639,6 +671,7 @@
                 <tbody id="adm-report-recap-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
               </table>
             </div>
+            <div id="adm-report-recap-pagination" class="no-print flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-100"></div>
           </div>
         </div>
 
@@ -817,6 +850,38 @@
                   <label class="block text-xs font-semibold text-slate-700 mb-1">Jam Pulang</label>
                   <input type="time" id="branch-time-out" required value="17:00" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl" />
                 </div>
+              </div>
+              <div class="p-3 bg-amber-50/80 rounded-xl border border-amber-200 space-y-2.5">
+                <span class="block text-[11px] font-extrabold text-amber-900">Jam Setengah Hari & Lembur Cabang Ini</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Pagi–Siang (Masuk)</label>
+                    <input type="time" id="branch-half-morning-in" placeholder="08:00" class="w-full px-2 py-1.5 text-xs border border-amber-300 rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Pagi–Siang (Pulang)</label>
+                    <input type="time" id="branch-half-morning-out" placeholder="12:00" class="w-full px-2 py-1.5 text-xs border border-amber-300 rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Siang–Sore (Masuk)</label>
+                    <input type="time" id="branch-half-afternoon-in" placeholder="13:00" class="w-full px-2 py-1.5 text-xs border border-amber-300 rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Siang–Sore (Pulang)</label>
+                    <input type="time" id="branch-half-afternoon-out" placeholder="17:00" class="w-full px-2 py-1.5 text-xs border border-amber-300 rounded-lg bg-white" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1 border-t border-amber-200/70">
+                  <div>
+                    <label class="block text-[10px] font-semibold text-blue-900 mb-0.5">Mulai Lembur Setelah</label>
+                    <input type="time" id="branch-ot-start" class="w-full px-2 py-1.5 text-xs border border-blue-300 rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-semibold text-blue-900 mb-0.5">Min. Lembur (Menit)</label>
+                    <input type="number" id="branch-ot-min-mins" min="10" max="240" step="5" placeholder="30" class="w-full px-2 py-1.5 text-xs border border-blue-300 rounded-lg bg-white" />
+                  </div>
+                </div>
+                <p class="text-[10px] text-amber-800">*Kosongkan jika ingin mengikuti pengaturan jam kerja global.</p>
               </div>
               <div class="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
                 <label class="block text-xs font-bold text-emerald-900 mb-1">Pilih Admin Cabang (Approval Izin)</label>
@@ -1079,6 +1144,100 @@
               </button>
               <button type="button" onclick="resetAppIdentityDefault()" class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition" title="Kembalikan Default">
                 Reset
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Kartu Pengaturan Jam Kerja (1 Hari Penuh, Setengah Hari & Lembur) -->
+        <div class="glass-card p-6 rounded-2xl space-y-4 border-t-4 border-amber-500">
+          <div>
+            <h3 class="font-bold text-base text-slate-900">Pengaturan Jam Kerja (1 Hari, Setengah Hari & Lembur)</h3>
+            <p class="text-xs text-slate-500">Atur standar jam kerja harian, batas kerja setengah hari, dan ketentuan perhitungan lembur karyawan</p>
+          </div>
+          <form id="form-work-hours-settings" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <!-- 1 Hari Penuh -->
+              <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+                <h4 class="text-xs font-extrabold text-emerald-900 uppercase tracking-wide">1 Hari Penuh (Full Day)</h4>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Jam Masuk Default</label>
+                    <input type="time" id="wh-full-in" required value="08:00" class="w-full px-2.5 py-2 text-xs border border-emerald-300 rounded-lg bg-white" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Jam Pulang Default</label>
+                    <input type="time" id="wh-full-out" required value="17:00" class="w-full px-2.5 py-2 text-xs border border-emerald-300 rounded-lg bg-white" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-1">Minimal Durasi 1 Hari (Jam)</label>
+                  <input type="number" id="wh-full-min-hours" required min="1" max="16" step="0.5" value="8" class="w-full px-2.5 py-2 text-xs border border-emerald-300 rounded-lg bg-white font-semibold" />
+                </div>
+              </div>
+
+              <!-- Setengah Hari -->
+              <div class="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-3">
+                <h4 class="text-xs font-extrabold text-amber-900 uppercase tracking-wide">Setengah Hari (Half Day)</h4>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Minimal (Jam)</label>
+                    <input type="number" id="wh-half-min-hours" required min="1" max="10" step="0.5" value="3" class="w-full px-2.5 py-2 text-xs border border-amber-300 rounded-lg bg-white font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Maksimal (Jam)</label>
+                    <input type="number" id="wh-half-max-hours" required min="1" max="12" step="0.5" value="5" class="w-full px-2.5 py-2 text-xs border border-amber-300 rounded-lg bg-white font-semibold" />
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-white/80 border border-amber-200 space-y-2">
+                  <span class="block text-[10px] font-extrabold text-amber-800 uppercase">1. Pagi – Siang</span>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Masuk</label>
+                      <input type="time" id="wh-half-morning-in" required value="08:00" class="w-full px-2 py-1.5 text-xs border border-amber-300 rounded-lg bg-white" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Pulang</label>
+                      <input type="time" id="wh-half-morning-out" required value="12:00" class="w-full px-2 py-1.5 text-xs border border-amber-300 rounded-lg bg-white" />
+                    </div>
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-white/80 border border-amber-200 space-y-2">
+                  <span class="block text-[10px] font-extrabold text-amber-800 uppercase">2. Siang – Sore</span>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Masuk</label>
+                      <input type="time" id="wh-half-afternoon-in" required value="13:00" class="w-full px-2 py-1.5 text-xs border border-amber-300 rounded-lg bg-white" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Pulang</label>
+                      <input type="time" id="wh-half-afternoon-out" required value="17:00" class="w-full px-2 py-1.5 text-xs border border-amber-300 rounded-lg bg-white" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Lembur -->
+              <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-3">
+                <h4 class="text-xs font-extrabold text-blue-900 uppercase tracking-wide">Kerja Lembur (Overtime)</h4>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-1">Mulai Dihitung Lembur Setelah (Jam Pulang)</label>
+                  <input type="time" id="wh-ot-start" required value="17:30" class="w-full px-2.5 py-2 text-xs border border-blue-300 rounded-lg bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-1">Minimal Durasi Lembur (Menit)</label>
+                  <input type="number" id="wh-ot-min-mins" required min="10" max="240" step="5" value="30" class="w-full px-2.5 py-2 text-xs border border-blue-300 rounded-lg bg-white font-semibold" />
+                </div>
+                <p class="text-[10px] text-blue-800">*Otomatis terdeteksi pada kolom Keterangan Waktu jika jam pulang melewati batas lembur.</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-2 pt-1">
+              <button type="button" onclick="resetWorkHoursDefault()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+                Reset Default
+              </button>
+              <button type="submit" class="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow transition">
+                Simpan Pengaturan Jam Kerja
               </button>
             </div>
           </form>
@@ -1406,7 +1565,20 @@
       violations: [],
       config: {
         namaAplikasi: "AbsenKu Pro",
-        subjudulAplikasi: "Sistem Absensi GPS, Swafoto & Perizinan Cabang"
+        subjudulAplikasi: "Sistem Absensi GPS, Swafoto & Perizinan Cabang",
+        jamKerja: {
+          fullIn: "08:00",
+          fullOut: "17:00",
+          fullMinHours: 8,
+          halfMinHours: 3,
+          halfMaxHours: 5,
+          halfMorningIn: "08:00",
+          halfMorningOut: "12:00",
+          halfAfternoonIn: "13:00",
+          halfAfternoonOut: "17:00",
+          otStart: "17:30",
+          otMinMins: 30
+        }
       },
       currentGPS: null,
       capturedPhoto: null,
@@ -1422,6 +1594,7 @@
       pagination: {
         employees: { page: 1, perPage: 10 },
         reports: { page: 1, perPage: 10 },
+        reportRecap: { page: 1, perPage: 10 },
         approvals: { page: 1, perPage: 6 },
         midleaveReports: { page: 1, perPage: 10 },
         violations: { page: 1, perPage: 10 }
@@ -1666,19 +1839,106 @@
       return `${m} Menit`;
     }
 
-    function getAttendanceDeviationBadgeHtml(att) {
+    function getAttendanceWorkScheduleInfo(att) {
       const branch = state.branches.find(b => b.branchId === att.cabangId) || state.branches[0];
-      const schedIn = timeToMinutes(branch?.jamMasuk || '08:00');
-      const schedOut = timeToMinutes(branch?.jamPulang || '17:00');
+      const globalWh = state.config?.jamKerja || {
+        fullIn: '08:00', fullOut: '17:00', fullMinHours: 8,
+        halfMinHours: 3, halfMaxHours: 5,
+        halfMorningIn: '08:00', halfMorningOut: '12:00',
+        halfAfternoonIn: '13:00', halfAfternoonOut: '17:00',
+        otStart: '17:30', otMinMins: 30
+      };
+      const wh = {
+        ...globalWh,
+        halfMorningIn: branch?.halfMorningIn || globalWh.halfMorningIn || '08:00',
+        halfMorningOut: branch?.halfMorningOut || globalWh.halfMorningOut || '12:00',
+        halfAfternoonIn: branch?.halfAfternoonIn || globalWh.halfAfternoonIn || '13:00',
+        halfAfternoonOut: branch?.halfAfternoonOut || globalWh.halfAfternoonOut || '17:00',
+        otStart: branch?.otStart || globalWh.otStart || '17:30',
+        otMinMins: branch?.otMinMins ? Number(branch.otMinMins) : (Number(globalWh.otMinMins) || 30)
+      };
+
       const actIn = timeToMinutes(att.jamMasuk);
       const actOut = timeToMinutes(att.jamPulang);
+      const fullSchedIn = timeToMinutes(branch?.jamMasuk || wh.fullIn || '08:00');
+      const fullSchedOut = timeToMinutes(branch?.jamPulang || wh.fullOut || '17:00');
+      const otStartMins = timeToMinutes(wh.otStart || '17:30');
+      const otMinMins = Number(wh.otMinMins) || 30;
 
-      const parts = [];
-      if (schedIn !== null && actIn !== null && actIn > schedIn) {
-        parts.push(`<span class="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Terlambat (${formatMinutesReadable(actIn - schedIn)})</span>`);
+      let workedMins = null;
+      let isHalfDay = false;
+      let halfType = '';
+      let isFullDay = false;
+
+      if (actIn !== null && actOut !== null && actOut > actIn) {
+        workedMins = actOut - actIn;
+        const workedHours = workedMins / 60;
+        const halfMin = Number(wh.halfMinHours) || 3;
+        const halfMax = Number(wh.halfMaxHours) || 5;
+        const fullMin = Number(wh.fullMinHours) || 8;
+
+        if (workedHours >= halfMin && workedHours <= halfMax) {
+          isHalfDay = true;
+          const morningIn = timeToMinutes(wh.halfMorningIn || '08:00');
+          const afternoonIn = timeToMinutes(wh.halfAfternoonIn || '13:00');
+          const midPoint = (morningIn !== null && afternoonIn !== null)
+            ? (morningIn + afternoonIn) / 2
+            : 10.5 * 60;
+          halfType = actIn < midPoint ? 'Pagi–Siang' : 'Siang–Sore';
+        } else if (workedHours >= fullMin) {
+          isFullDay = true;
+        }
       }
-      if (schedOut !== null && actOut !== null && actOut < schedOut) {
-        parts.push(`<span class="inline-block px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">Pulang Cepat (${formatMinutesReadable(schedOut - actOut)})</span>`);
+
+      // Jika terdeteksi Setengah Hari, bandingkan dengan jadwal shift setengah hari (bukan 1 hari penuh)
+      const effectiveSchedIn = isHalfDay
+        ? timeToMinutes(halfType === 'Pagi–Siang' ? wh.halfMorningIn : wh.halfAfternoonIn)
+        : fullSchedIn;
+      const effectiveSchedOut = isHalfDay
+        ? timeToMinutes(halfType === 'Pagi–Siang' ? wh.halfMorningOut : wh.halfAfternoonOut)
+        : fullSchedOut;
+
+      const lateMins = (effectiveSchedIn !== null && actIn !== null && actIn > effectiveSchedIn)
+        ? (actIn - effectiveSchedIn)
+        : 0;
+      const earlyMins = (effectiveSchedOut !== null && actOut !== null && actOut < effectiveSchedOut)
+        ? (effectiveSchedOut - actOut)
+        : 0;
+      const otMins = (!isHalfDay && otStartMins !== null && actOut !== null && (actOut - otStartMins) >= otMinMins)
+        ? (actOut - otStartMins)
+        : 0;
+
+      return {
+        workedMins,
+        isHalfDay,
+        halfType,
+        isFullDay,
+        lateMins,
+        earlyMins,
+        otMins
+      };
+    }
+
+    function getAttendanceDeviationBadgeHtml(att) {
+      const info = getAttendanceWorkScheduleInfo(att);
+      const parts = [];
+
+      if (info.lateMins > 0) {
+        parts.push(`<span class="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Terlambat (${formatMinutesReadable(info.lateMins)})</span>`);
+      }
+
+      if (info.isHalfDay) {
+        parts.push(`<span class="inline-block px-2 py-0.5 rounded bg-orange-100 text-orange-800 text-[10px] font-bold">Setengah Hari (${info.halfType} • ${formatMinutesReadable(info.workedMins)})</span>`);
+      } else if (info.isFullDay) {
+        parts.push(`<span class="inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">1 Hari Penuh</span>`);
+      }
+
+      if (info.earlyMins > 0) {
+        parts.push(`<span class="inline-block px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">Pulang Cepat (${formatMinutesReadable(info.earlyMins)})</span>`);
+      }
+
+      if (info.otMins > 0) {
+        parts.push(`<span class="inline-block px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">Lembur (+${formatMinutesReadable(info.otMins)})</span>`);
       }
 
       if (!parts.length) {
@@ -1758,6 +2018,29 @@
       const inputSub = document.getElementById('setting-app-subtitle');
       if (inputName && document.activeElement !== inputName) inputName.value = appName;
       if (inputSub && document.activeElement !== inputSub) inputSub.value = appSubtitle;
+
+      const wh = state.config?.jamKerja || {
+        fullIn: '08:00', fullOut: '17:00', fullMinHours: 8,
+        halfMinHours: 3, halfMaxHours: 5,
+        halfMorningIn: '08:00', halfMorningOut: '12:00',
+        halfAfternoonIn: '13:00', halfAfternoonOut: '17:00',
+        otStart: '17:30', otMinMins: 30
+      };
+      const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) el.value = val;
+      };
+      setVal('wh-full-in', wh.fullIn || '08:00');
+      setVal('wh-full-out', wh.fullOut || '17:00');
+      setVal('wh-full-min-hours', wh.fullMinHours ?? 8);
+      setVal('wh-half-min-hours', wh.halfMinHours ?? 3);
+      setVal('wh-half-max-hours', wh.halfMaxHours ?? 5);
+      setVal('wh-half-morning-in', wh.halfMorningIn || '08:00');
+      setVal('wh-half-morning-out', wh.halfMorningOut || wh.halfOut || '12:00');
+      setVal('wh-half-afternoon-in', wh.halfAfternoonIn || '13:00');
+      setVal('wh-half-afternoon-out', wh.halfAfternoonOut || '17:00');
+      setVal('wh-ot-start', wh.otStart || '17:30');
+      setVal('wh-ot-min-mins', wh.otMinMins ?? 30);
 
       if (typeof injectDynamicPngManifest === 'function') {
         injectDynamicPngManifest();
@@ -3351,24 +3634,15 @@
       let earlyCount = 0, earlyMins = 0;
       let midCount = 0, midMins = 0;
 
-      const empBranch = state.branches[0] || {};
-      const schedIn = timeToMinutes(empBranch.jamMasuk || '08:00');
-      const schedOut = timeToMinutes(empBranch.jamPulang || '17:00');
-
       filtered.forEach(a => {
-        const branch = state.branches.find(b => b.branchId === a.cabangId) || empBranch;
-        const bSchedIn = timeToMinutes(branch?.jamMasuk || '08:00') ?? schedIn;
-        const bSchedOut = timeToMinutes(branch?.jamPulang || '17:00') ?? schedOut;
-        const actIn = timeToMinutes(a.jamMasuk);
-        const actOut = timeToMinutes(a.jamPulang);
-
-        if (bSchedIn !== null && actIn !== null && actIn > bSchedIn) {
+        const info = getAttendanceWorkScheduleInfo(a);
+        if (info.lateMins > 0) {
           lateCount += 1;
-          lateMins += (actIn - bSchedIn);
+          lateMins += info.lateMins;
         }
-        if (bSchedOut !== null && actOut !== null && actOut < bSchedOut) {
+        if (info.earlyMins > 0) {
           earlyCount += 1;
-          earlyMins += (bSchedOut - actOut);
+          earlyMins += info.earlyMins;
         }
       });
 
@@ -3389,7 +3663,9 @@
       });
 
       const totalMins = lateMins + earlyMins + midMins;
+      const workDays = new Set(filtered.map(a => a.tanggal).filter(Boolean)).size;
       const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt('emp-recap-work-days', `${workDays} Hari`);
       setTxt('emp-recap-late-dur', lateMins > 0 ? formatMinutesReadable(lateMins) : '0 Menit');
       setTxt('emp-recap-late-cnt', `${lateCount}x kejadian`);
       setTxt('emp-recap-early-dur', earlyMins > 0 ? formatMinutesReadable(earlyMins) : '0 Menit');
@@ -3626,6 +3902,9 @@
 
       document.getElementById('btn-export-att-pdf')?.classList.toggle('hidden', !isSuper);
       document.getElementById('btn-export-midleave-pdf')?.classList.toggle('hidden', !isSuper);
+      document.getElementById('btn-export-approval-pdf')?.classList.toggle('hidden', !isSuper);
+      document.getElementById('btn-delete-selected-approval')?.classList.toggle('hidden', !isSuper);
+      document.getElementById('approval-select-all-bar')?.classList.toggle('hidden', !isSuper);
 
       const visibleView = document.querySelector('.app-view:not(.hidden)');
       if (!visibleView || !visibleView.id.startsWith('view-adm-')) {
@@ -3734,7 +4013,223 @@
     };
 
     // ==================== PERSETUJUAN IZIN & EDIT IZIN JAM KERJA ====================
+    const selectedApprovalIds = new Set();
+
+    function updateSelectedApprovalUI() {
+      const isSuper = state.role === 'superadmin';
+      const count = isSuper ? selectedApprovalIds.size : 0;
+      const btnSelected = document.getElementById('btn-delete-selected-approval');
+      const countEl = document.getElementById('selected-approval-count');
+      if (countEl) countEl.textContent = count;
+      if (btnSelected) {
+        btnSelected.classList.toggle('hidden', !isSuper);
+        btnSelected.disabled = count === 0;
+      }
+
+      const pageCheckboxes = Array.from(document.querySelectorAll('.approval-row-checkbox'));
+      const checkAll = document.getElementById('check-all-approval');
+      if (checkAll) {
+        if (!pageCheckboxes.length) {
+          checkAll.checked = false;
+          checkAll.indeterminate = false;
+        } else {
+          const checkedCount = pageCheckboxes.filter(cb => cb.checked).length;
+          checkAll.checked = checkedCount === pageCheckboxes.length;
+          checkAll.indeterminate = checkedCount > 0 && checkedCount < pageCheckboxes.length;
+        }
+      }
+    }
+
+    window.toggleSelectApproval = (leaveId, isChecked) => {
+      if (isChecked) selectedApprovalIds.add(leaveId);
+      else selectedApprovalIds.delete(leaveId);
+      updateSelectedApprovalUI();
+    };
+
+    window.toggleSelectAllApprovals = (masterCheckbox) => {
+      const checked = Boolean(masterCheckbox?.checked);
+      document.querySelectorAll('.approval-row-checkbox').forEach(cb => {
+        cb.checked = checked;
+        const id = cb.dataset.approvalid;
+        if (id) {
+          if (checked) selectedApprovalIds.add(id);
+          else selectedApprovalIds.delete(id);
+        }
+      });
+      updateSelectedApprovalUI();
+    };
+
+    window.deleteSingleApproval = async (leaveId) => {
+      if (state.role !== 'superadmin') return;
+      const ok = await showConfirmModal("Hapus data pengajuan izin ini?");
+      if (!ok) return;
+
+      setLoading(true, "Menghapus Data Pengajuan Izin...");
+      try {
+        if (IS_LOCAL_TEMP_MODE) {
+          const store = readTempStore();
+          store.leaves = (store.leaves || []).filter(l => l.id !== leaveId);
+          writeTempStore(store);
+          syncStateFromTempStore();
+        } else {
+          await deleteDoc(doc(colLeaves, leaveId));
+          state.leaves = state.leaves.filter(l => l.id !== leaveId);
+          renderAdminApprovals();
+          renderMidLeaveDetailReport();
+          renderAdminOverview();
+        }
+        selectedApprovalIds.delete(leaveId);
+        updateSelectedApprovalUI();
+        showToast("Data pengajuan izin berhasil dihapus.", 'success');
+      } catch (err) {
+        showToast("Gagal menghapus pengajuan izin: " + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    window.deleteSelectedApprovals = async () => {
+      if (state.role !== 'superadmin') return;
+      const ids = Array.from(selectedApprovalIds);
+      if (!ids.length) return showToast("Pilih minimal satu pengajuan izin terlebih dahulu.", 'warning');
+
+      const ok = await showConfirmModal(`Hapus ${ids.length} data pengajuan izin yang dipilih? Data yang dihapus tidak dapat dikembalikan.`);
+      if (!ok) return;
+
+      setLoading(true, `Menghapus ${ids.length} Data Pengajuan Izin...`);
+      try {
+        const idSet = new Set(ids);
+        if (IS_LOCAL_TEMP_MODE) {
+          const store = readTempStore();
+          store.leaves = (store.leaves || []).filter(l => !idSet.has(l.id));
+          writeTempStore(store);
+          syncStateFromTempStore();
+        } else {
+          for (const id of ids) {
+            await deleteDoc(doc(colLeaves, id));
+          }
+          state.leaves = state.leaves.filter(l => !idSet.has(l.id));
+          renderAdminApprovals();
+          renderMidLeaveDetailReport();
+          renderAdminOverview();
+        }
+        selectedApprovalIds.clear();
+        updateSelectedApprovalUI();
+        showToast(`${ids.length} data pengajuan izin berhasil dihapus.`, 'success');
+      } catch (err) {
+        showToast("Gagal menghapus pengajuan izin terpilih: " + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    window.exportApprovalsToPDF = () => {
+      if (state.role !== 'superadmin') {
+        return showToast("Fitur Export PDF Persetujuan Izin hanya untuk Super Admin.", 'error');
+      }
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        return showToast("Library PDF sedang dimuat, coba sesaat lagi.", 'warning');
+      }
+
+      const searchKw = (document.getElementById('filter-leave-search')?.value || '').trim().toLowerCase();
+      const dateStart = document.getElementById('filter-leave-date-start')?.value || '';
+      const dateEnd = document.getElementById('filter-leave-date-end')?.value || '';
+      const catFilter = document.getElementById('filter-leave-category')?.value || 'ALL';
+      const statusFilter = document.getElementById('filter-leave-status')?.value || 'ALL';
+      const sortOrder = document.getElementById('filter-leave-sort')?.value || 'ASC';
+
+      const items = state.leaves.filter(l => {
+        if (!canCurrentAdminApproveLeave(l)) return false;
+        const matchSearch = !searchKw ||
+          (l.nama || '').toLowerCase().includes(searchKw) ||
+          (l.userId || '').toLowerCase().includes(searchKw) ||
+          (l.cabangNama || '').toLowerCase().includes(searchKw) ||
+          (l.alasan || '').toLowerCase().includes(searchKw);
+        const startTgl = l.tanggal || '';
+        const endTgl = l.tanggalSelesai || startTgl;
+        const matchDate = (!dateStart || endTgl >= dateStart) && (!dateEnd || startTgl <= dateEnd);
+        const matchCat = catFilter === 'ALL' || l.jenisIzin === catFilter;
+        const matchStat = statusFilter === 'ALL' || l.statusApproval === statusFilter;
+        return matchSearch && matchDate && matchCat && matchStat;
+      }).sort((a, b) => {
+        const ta = Number(a.timestamp || 0);
+        const tb = Number(b.timestamp || 0);
+        return sortOrder === 'ASC' ? ta - tb : tb - ta;
+      });
+
+      if (!items.length) {
+        return showToast("Tidak ada data persetujuan izin untuk diekspor ke PDF.", 'warning');
+      }
+
+      const { jsPDF } = window.jspdf;
+      const docPdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const appName = (state.config?.namaAplikasi || 'AbsenKu Pro').trim();
+
+      docPdf.setFontSize(14);
+      docPdf.setFont(undefined, 'bold');
+      docPdf.text(`Daftar Persetujuan Izin & Cuti - ${appName}`, 14, 15);
+      docPdf.setFontSize(9);
+      docPdf.setFont(undefined, 'normal');
+      const dateRangeText = (dateStart || dateEnd)
+        ? `${dateStart ? formatDateID(dateStart) : 'Awal'} s/d ${dateEnd ? formatDateID(dateEnd) : 'Akhir'}`
+        : 'Semua Tanggal';
+      docPdf.text(`Tanggal: ${dateRangeText}  |  Jenis: ${catFilter === 'ALL' ? 'Semua Jenis' : catFilter}  |  Status: ${statusFilter === 'ALL' ? 'Semua Status' : statusFilter}  |  Total Data: ${items.length}`, 14, 21);
+      docPdf.text(`Dicetak pada: ${formatDateID(getTodayStr())} ${getNowTimeStr()} WITA`, 14, 26);
+
+      const tableBody = items.map((l, idx) => {
+        const tglRange = l.tanggalSelesai && l.tanggalSelesai !== l.tanggal
+          ? `${formatDateID(l.tanggal)} s/d ${formatDateID(l.tanggalSelesai)}`
+          : formatDateID(l.tanggal);
+        const waktuStr = l.jenisIzin === 'Izin Jam Kerja'
+          ? `Keluar: ${formatTime24(l.jamKeluar)}\nEst: ${formatTime24(l.estimasiKembali)}${l.jamAktualKembali && l.jamAktualKembali !== '-' ? `\nAktual: ${formatTime24(l.jamAktualKembali)}` : ''}`
+          : '-';
+        return [
+          `#${idx + 1}`,
+          l.diajukanPada || formatSubmittedAt(l.timestamp),
+          `${l.nama || '-'}\n(${l.userId || '-'})`,
+          l.cabangNama || '-',
+          l.jenisIzin || '-',
+          tglRange,
+          waktuStr,
+          l.alasan || '-',
+          `${l.statusApproval || '-'}\n(${l.approvedBy || '-'})`
+        ];
+      });
+
+      docPdf.autoTable({
+        startY: 31,
+        head: [['No', 'Diajukan Pada', 'Karyawan', 'Cabang', 'Jenis Izin', 'Tanggal Izin', 'Jam (Jika Ada)', 'Alasan', 'Status & Oleh']],
+        body: tableBody,
+        theme: 'grid',
+        styles: { fontSize: 7.5, cellPadding: 2 },
+        headStyles: { fillColor: [127, 29, 29], textColor: 255, fontStyle: 'bold' },
+        alternateRowStyles: { fillColor: [248, 250, 252] }
+      });
+
+      docPdf.save(`Persetujuan_Izin_${getTodayStr()}.pdf`);
+      showToast("Daftar persetujuan izin berhasil diekspor ke PDF!", 'success');
+    };
+
+    window.resetApprovalFilters = () => {
+      const searchEl = document.getElementById('filter-leave-search');
+      const dateStartEl = document.getElementById('filter-leave-date-start');
+      const dateEndEl = document.getElementById('filter-leave-date-end');
+      const catEl = document.getElementById('filter-leave-category');
+      const statusEl = document.getElementById('filter-leave-status');
+      const sortEl = document.getElementById('filter-leave-sort');
+      if (searchEl) searchEl.value = '';
+      if (dateStartEl) dateStartEl.value = '';
+      if (dateEndEl) dateEndEl.value = '';
+      if (catEl) catEl.value = 'ALL';
+      if (statusEl) statusEl.value = 'Pending';
+      if (sortEl) sortEl.value = 'ASC';
+      renderAdminApprovals(1);
+    };
+
     window.renderAdminApprovals = (targetPage) => {
+      const searchKw = (document.getElementById('filter-leave-search')?.value || '').trim().toLowerCase();
+      const dateStart = document.getElementById('filter-leave-date-start')?.value || '';
+      const dateEnd = document.getElementById('filter-leave-date-end')?.value || '';
       const catFilter = document.getElementById('filter-leave-category').value;
       const statusFilter = document.getElementById('filter-leave-status').value;
       const sortOrder = document.getElementById('filter-leave-sort')?.value || 'ASC';
@@ -3742,9 +4237,17 @@
 
       const items = state.leaves.filter(l => {
         if (!canCurrentAdminApproveLeave(l)) return false;
+        const matchSearch = !searchKw ||
+          (l.nama || '').toLowerCase().includes(searchKw) ||
+          (l.userId || '').toLowerCase().includes(searchKw) ||
+          (l.cabangNama || '').toLowerCase().includes(searchKw) ||
+          (l.alasan || '').toLowerCase().includes(searchKw);
+        const startTgl = l.tanggal || '';
+        const endTgl = l.tanggalSelesai || startTgl;
+        const matchDate = (!dateStart || endTgl >= dateStart) && (!dateEnd || startTgl <= dateEnd);
         const matchCat = catFilter === 'ALL' || l.jenisIzin === catFilter;
         const matchStat = statusFilter === 'ALL' || l.statusApproval === statusFilter;
-        return matchCat && matchStat;
+        return matchSearch && matchDate && matchCat && matchStat;
       }).sort((a, b) => {
         const ta = Number(a.timestamp || 0);
         const tb = Number(b.timestamp || 0);
@@ -3754,8 +4257,13 @@
       const meta = paginateItems(items, 'approvals', targetPage);
       renderPaginationBar('adm-approval-pagination', meta, 'approvals', 'renderAdminApprovals', [10, 20, 50]);
 
+      const isSuper = state.role === 'superadmin';
+      const selectAllBar = document.getElementById('approval-select-all-bar');
+      if (selectAllBar) selectAllBar.classList.toggle('hidden', !isSuper || !meta.pagedItems.length);
+
       if (!meta.pagedItems.length) {
         list.innerHTML = `<div class="glass-card p-8 rounded-2xl text-center text-xs text-slate-400">Tidak ada pengajuan izin yang sesuai filter.</div>`;
+        updateSelectedApprovalUI();
         return;
       }
 
@@ -3763,6 +4271,7 @@
         const rowNumber = meta.startNum + idx;
         const isPending = l.statusApproval === 'Pending';
         const isMidLeave = l.jenisIzin === 'Izin Jam Kerja';
+        const isChecked = selectedApprovalIds.has(l.id);
         const badge = l.statusApproval === 'Disetujui' ? 'bg-emerald-100 text-emerald-700'
                     : l.statusApproval === 'Ditolak' ? 'bg-rose-100 text-rose-700'
                     : 'bg-amber-100 text-amber-700';
@@ -3772,29 +4281,37 @@
           : calcTimeDuration(l.jamKeluar, l.estimasiKembali);
         const submittedText = l.diajukanPada || formatSubmittedAt(l.timestamp);
         return `
-          <div class="glass-card p-4 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div class="space-y-1.5 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-900 text-white">#${rowNumber}</span>
-                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-blue-100 text-blue-800">${l.jenisIzin}</span>
-                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold ${badge}">${l.statusApproval}</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Diajukan: ${submittedText}</span>
-              </div>
-              <h4 class="font-bold text-sm text-slate-900">${l.nama} <span class="text-xs font-normal text-slate-500">(${l.userId})</span></h4>
-              <p class="text-[11px] font-semibold text-slate-500">Cabang: ${l.cabangNama} • Tanggal Izin: ${l.tanggalSelesai && l.tanggalSelesai !== l.tanggal ? `${formatDateID(l.tanggal)} s/d ${formatDateID(l.tanggalSelesai)}` : formatDateID(l.tanggal)}</p>
-              ${isMidLeave ? `
-                <p class="text-xs text-amber-800 bg-amber-50 p-2 rounded-lg font-medium">
-                  Keluar: <strong>${formatTime24(l.jamKeluar)}</strong> | Est. Kembali: <strong>${formatTime24(l.estimasiKembali)}</strong>
-                  ${hasReturned ? ` • <span class="text-emerald-700 font-bold">Aktual Kembali: ${formatTime24(l.jamAktualKembali)} (Durasi: ${durasiStr})</span>` : ` • <span class="text-amber-700">Estimasi Durasi: ${durasiStr}</span>`}
-                </p>
+          <div class="glass-card p-4 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${isChecked ? 'ring-2 ring-rose-400 bg-rose-50/40' : ''}">
+            <div class="flex items-start gap-3 flex-1">
+              ${isSuper ? `
+                <input type="checkbox" class="approval-row-checkbox mt-1 w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer shrink-0"
+                  data-approvalid="${l.id}" ${isChecked ? 'checked' : ''}
+                  onchange="toggleSelectApproval('${l.id}', this.checked)" />
               ` : ''}
-              <p class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-100">"${l.alasan}"</p>
+              <div class="space-y-1.5 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-900 text-white">#${rowNumber}</span>
+                  <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-blue-100 text-blue-800">${l.jenisIzin}</span>
+                  <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold ${badge}">${l.statusApproval}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Diajukan: ${submittedText}</span>
+                </div>
+                <h4 class="font-bold text-sm text-slate-900">${l.nama} <span class="text-xs font-normal text-slate-500">(${l.userId})</span></h4>
+                <p class="text-[11px] font-semibold text-slate-500">Cabang: ${l.cabangNama} • Tanggal Izin: ${l.tanggalSelesai && l.tanggalSelesai !== l.tanggal ? `${formatDateID(l.tanggal)} s/d ${formatDateID(l.tanggalSelesai)}` : formatDateID(l.tanggal)}</p>
+                ${isMidLeave ? `
+                  <p class="text-xs text-amber-800 bg-amber-50 p-2 rounded-lg font-medium">
+                    Keluar: <strong>${formatTime24(l.jamKeluar)}</strong> | Est. Kembali: <strong>${formatTime24(l.estimasiKembali)}</strong>
+                    ${hasReturned ? ` • <span class="text-emerald-700 font-bold">Aktual Kembali: ${formatTime24(l.jamAktualKembali)} (Durasi: ${durasiStr})</span>` : ` • <span class="text-amber-700">Estimasi Durasi: ${durasiStr}</span>`}
+                  </p>
+                ` : ''}
+                <p class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-100">"${l.alasan}"</p>
+              </div>
             </div>
 
             <div class="flex flex-wrap lg:flex-col items-center lg:items-end justify-between gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 shrink-0">
-              <div class="flex items-center gap-3">
+              <div class="flex items-center gap-2">
                 ${l.lampiranFoto ? `<button onclick="previewImage('${l.lampiranFoto}')" class="text-xs font-bold text-blue-600 hover:underline">Lihat Bukti</button>` : `<span class="text-[11px] text-slate-400">Tanpa lampiran</span>`}
                 ${isMidLeave ? `<button onclick="openEditMidLeaveModal('${l.id}')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg transition">Edit Detail</button>` : ''}
+                ${isSuper ? `<button type="button" onclick="deleteSingleApproval('${l.id}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold rounded-lg transition">Hapus</button>` : ''}
               </div>
               ${isPending ? `
                 <div class="flex gap-2">
@@ -3806,6 +4323,8 @@
           </div>
         `;
       }).join('');
+
+      updateSelectedApprovalUI();
     };
 
     window.processLeaveApproval = async (leaveId, decision) => {
@@ -3948,6 +4467,7 @@
       const end = document.getElementById('report-date-end').value;
       const branchSel = document.getElementById('report-branch-select').value;
       const empSel = document.getElementById('report-employee-select')?.value || 'ALL';
+      const searchKw = (document.getElementById('report-search-input')?.value || '').trim().toLowerCase();
       const tbody = document.getElementById('adm-report-tbody');
 
       let sourceRows = state.attendance;
@@ -3977,7 +4497,12 @@
         const matchDate = (!start || a.tanggal >= start) && (!end || a.tanggal <= end);
         const matchBranch = branchSel === 'ALL' || a.cabangId === branchSel;
         const matchEmp = empSel === 'ALL' || a.userId === empSel;
-        return matchDate && matchBranch && matchEmp;
+        const matchSearch = !searchKw ||
+          (a.nama || '').toLowerCase().includes(searchKw) ||
+          (a.userId || '').toLowerCase().includes(searchKw) ||
+          (a.divisi || '').toLowerCase().includes(searchKw) ||
+          (a.cabangNama || '').toLowerCase().includes(searchKw);
+        return matchDate && matchBranch && matchEmp && matchSearch;
       }).sort((a, b) => b.tanggal.localeCompare(a.tanggal));
 
       const meta = paginateItems(rows, 'reports', targetPage);
@@ -4032,7 +4557,7 @@
         }).join('');
       }
 
-      renderEmployeeTimeRecap(rows, start, end, branchSel, empSel);
+      renderEmployeeTimeRecap(rows, start, end, branchSel, empSel, targetPage === 1 ? 1 : undefined, searchKw);
       updateSelectedAttUI();
     };
 
@@ -4381,21 +4906,40 @@
             <td class="p-3 font-bold ${hasReturned ? 'text-emerald-700' : 'text-amber-600'}">${hasReturned ? formatTime24(l.jamAktualKembali) : 'Belum Kembali'}</td>
             <td class="p-3 font-semibold text-blue-700">${durasi}</td>
             <td class="p-3 max-w-xs">${l.alasan}</td>
-            <td class="p-3 space-y-1">
-              <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold ${badge}">${l.statusApproval}</span>
-              <span class="block text-[10px] text-slate-400">Oleh: ${l.approvedBy || '-'}</span>
-              <div class="flex flex-wrap gap-1 no-print">
-                <button type="button" onclick="openEditMidLeaveModal('${l.id}')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[10px] font-bold transition">Edit</button>
-                ${isSuper ? `<button type="button" onclick="deleteSingleMidLeave('${l.id}')" class="px-2 py-0.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-[10px] font-bold transition">Hapus</button>` : ''}
+            <td class="p-3">
+              <div class="flex flex-col items-start gap-1">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${badge}">${l.statusApproval}</span>
+                <span class="text-[10px] text-slate-500">Oleh: ${l.approvedBy || '-'}</span>
+                <div class="flex flex-wrap items-center gap-1 pt-1 no-print">
+                  ${l.lampiranFoto ? `<button type="button" onclick="previewImage('${l.lampiranFoto}')" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold hover:bg-blue-100">Bukti</button>` : ''}
+                  <button type="button" onclick="openEditMidLeaveModal('${l.id}')" class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold hover:bg-slate-200">Edit</button>
+                  ${isSuper ? `<button type="button" onclick="deleteSingleMidLeave('${l.id}')" class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold hover:bg-rose-100">Hapus</button>` : ''}
+                </div>
               </div>
             </td>
           </tr>
         `;
       }).join('');
+
       updateSelectedMidLeaveUI();
     };
 
-    function renderEmployeeTimeRecap(attRows, start, end, branchSel, empSel) {
+    let lastReportRecapArgs = null;
+    window.renderEmployeeTimeRecapPage = (targetPage) => {
+      if (!lastReportRecapArgs) return;
+      renderEmployeeTimeRecap(
+        lastReportRecapArgs.attRows,
+        lastReportRecapArgs.start,
+        lastReportRecapArgs.end,
+        lastReportRecapArgs.branchSel,
+        lastReportRecapArgs.empSel,
+        targetPage,
+        lastReportRecapArgs.searchKw
+      );
+    };
+
+    function renderEmployeeTimeRecap(attRows, start, end, branchSel, empSel, targetPage, searchKw = '') {
+      lastReportRecapArgs = { attRows, start, end, branchSel, empSel, searchKw };
       const tbody = document.getElementById('adm-report-recap-tbody');
       const badgeEl = document.getElementById('recap-summary-badge');
       if (!tbody) return;
@@ -4410,6 +4954,7 @@
             divisi: divisi || empObj?.divisi || '-',
             cabangId: cabangId || empObj?.cabangId || '',
             cabangNama: cabangNama || empObj?.cabangNama || '-',
+            workDates: new Set(),
             lateCount: 0,
             lateMins: 0,
             earlyCount: 0,
@@ -4422,20 +4967,16 @@
       };
 
       (attRows || []).forEach(a => {
-        const branch = state.branches.find(b => b.branchId === a.cabangId) || state.branches[0];
-        const schedIn = timeToMinutes(branch?.jamMasuk || '08:00');
-        const schedOut = timeToMinutes(branch?.jamPulang || '17:00');
-        const actIn = timeToMinutes(a.jamMasuk);
-        const actOut = timeToMinutes(a.jamPulang);
-
+        const info = getAttendanceWorkScheduleInfo(a);
         const rec = getOrCreate(a.userId, a.nama, a.divisi, a.cabangId, a.cabangNama);
-        if (schedIn !== null && actIn !== null && actIn > schedIn) {
+        if (a.tanggal) rec.workDates.add(a.tanggal);
+        if (info.lateMins > 0) {
           rec.lateCount += 1;
-          rec.lateMins += (actIn - schedIn);
+          rec.lateMins += info.lateMins;
         }
-        if (schedOut !== null && actOut !== null && actOut < schedOut) {
+        if (info.earlyMins > 0) {
           rec.earlyCount += 1;
-          rec.earlyMins += (schedOut - actOut);
+          rec.earlyMins += info.earlyMins;
         }
       });
 
@@ -4445,7 +4986,12 @@
         const matchDate = (!start || l.tanggal >= start) && (!end || l.tanggal <= end);
         const matchBranch = branchSel === 'ALL' || l.cabangId === branchSel;
         const matchEmp = empSel === 'ALL' || l.userId === empSel;
-        return matchDate && matchBranch && matchEmp;
+        const matchSearch = !searchKw ||
+          (l.nama || '').toLowerCase().includes(searchKw) ||
+          (l.userId || '').toLowerCase().includes(searchKw) ||
+          (l.divisi || '').toLowerCase().includes(searchKw) ||
+          (l.cabangNama || '').toLowerCase().includes(searchKw);
+        return matchDate && matchBranch && matchEmp && matchSearch;
       });
 
       midLeaves.forEach(l => {
@@ -4468,12 +5014,16 @@
 
       if (badgeEl) badgeEl.textContent = `${list.length} Karyawan`;
 
-      if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Tidak ada data rekapitulasi waktu pada filter ini.</td></tr>`;
+      const meta = paginateItems(list, 'reportRecap', targetPage);
+      renderPaginationBar('adm-report-recap-pagination', meta, 'reportRecap', 'renderEmployeeTimeRecapPage', [5, 10, 25, 50]);
+
+      if (!meta.pagedItems.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">Tidak ada data rekapitulasi waktu pada filter ini.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = list.map(r => {
+      tbody.innerHTML = meta.pagedItems.map(r => {
+        const workDays = r.workDates ? r.workDates.size : 0;
         const totalMins = r.lateMins + r.earlyMins + r.midLeaveMins;
         const fmt = (mins, count) => {
           if (!count && !mins) return `<span class="text-slate-400">-</span>`;
@@ -4486,6 +5036,9 @@
               <span class="block text-[10px] text-slate-500 whitespace-nowrap">${r.userId} • ${r.divisi}</span>
             </td>
             <td class="px-2.5 py-2.5 sm:p-3 whitespace-nowrap">${r.cabangNama}</td>
+            <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap bg-emerald-50/50">
+              <span class="inline-block px-2.5 py-1 rounded-lg font-extrabold text-[11px] bg-emerald-100 text-emerald-800">${workDays} Hari</span>
+            </td>
             <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap ${r.lateMins > 0 ? 'bg-amber-50/60' : ''}">${fmt(r.lateMins, r.lateCount)}</td>
             <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap ${r.earlyMins > 0 ? 'bg-rose-50/60' : ''}">${fmt(r.earlyMins, r.earlyCount)}</td>
             <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap ${r.midLeaveMins > 0 ? 'bg-blue-50/60' : ''}">${fmt(r.midLeaveMins, r.midLeaveCount)}</td>
@@ -4652,6 +5205,24 @@
           ? `${assignedAdmin.nama} (${assignedAdmin.adminId})`
           : (b.adminId ? `${b.adminNama || ''} (${b.adminId})` : 'Belum diatur');
 
+        const globalWh = state.config?.jamKerja || {
+          fullIn: '08:00', fullOut: '17:00',
+          halfMorningIn: '08:00', halfMorningOut: '12:00',
+          halfAfternoonIn: '13:00', halfAfternoonOut: '17:00',
+          otStart: '17:30', otMinMins: 30
+        };
+        const isHalfCustom = Boolean(b.halfMorningIn || b.halfMorningOut || b.halfAfternoonIn || b.halfAfternoonOut);
+        const isOtCustom = Boolean(b.otStart || b.otMinMins);
+
+        const fullIn = formatTime24(b.jamMasuk || globalWh.fullIn || '08:00');
+        const fullOut = formatTime24(b.jamPulang || globalWh.fullOut || '17:00');
+        const halfMIn = formatTime24(b.halfMorningIn || globalWh.halfMorningIn || '08:00');
+        const halfMOut = formatTime24(b.halfMorningOut || globalWh.halfMorningOut || '12:00');
+        const halfAIn = formatTime24(b.halfAfternoonIn || globalWh.halfAfternoonIn || '13:00');
+        const halfAOut = formatTime24(b.halfAfternoonOut || globalWh.halfAfternoonOut || '17:00');
+        const otStart = formatTime24(b.otStart || globalWh.otStart || '17:30');
+        const otMin = b.otMinMins || globalWh.otMinMins || 30;
+
         return `
           <div class="p-4 rounded-2xl border border-slate-200 bg-white space-y-2">
             <div class="flex items-start justify-between">
@@ -4661,8 +5232,22 @@
               </div>
               <span class="px-2 py-0.5 bg-slate-100 text-slate-700 text-[10px] font-bold rounded">Radius ${b.radiusMeter}m</span>
             </div>
-            <div class="text-[11px] text-slate-600 space-y-0.5 pt-1 border-t border-slate-100">
-              <p>Shift: <strong>${formatTime24(b.jamMasuk)} - ${formatTime24(b.jamPulang)}</strong></p>
+            <div class="text-[11px] text-slate-600 space-y-1 pt-2 border-t border-slate-100">
+              <p class="text-emerald-800">
+                1 Hari Penuh: <strong>${fullIn} - ${fullOut}</strong>
+              </p>
+              <div class="p-2 rounded-lg bg-amber-50/80 border border-amber-200/80 space-y-0.5">
+                <p class="text-amber-900 font-semibold flex items-center justify-between gap-2">
+                  <span>Setengah Hari</span>
+                  <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${isHalfCustom ? 'bg-amber-200 text-amber-900' : 'bg-slate-200 text-slate-600'}">${isHalfCustom ? 'Khusus Cabang' : 'Global'}</span>
+                </p>
+                <p class="text-amber-800">• Pagi–Siang: <strong>${halfMIn} – ${halfMOut}</strong></p>
+                <p class="text-amber-800">• Siang–Sore: <strong>${halfAIn} – ${halfAOut}</strong></p>
+              </div>
+              <p class="text-blue-800 flex items-center justify-between gap-2">
+                <span>Lembur setelah: <strong>${otStart}</strong> (min ${otMin} mnt)</span>
+                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${isOtCustom ? 'bg-blue-100 text-blue-800' : 'bg-slate-200 text-slate-600'}">${isOtCustom ? 'Khusus' : 'Global'}</span>
+              </p>
               <p>GPS: ${Number(b.latitude).toFixed(5)}, ${Number(b.longitude).toFixed(5)}</p>
               <p class="text-emerald-700 font-semibold">Admin Cabang: ${adminDisplay}</p>
             </div>
@@ -4829,19 +5414,32 @@
       const b = state.branches.find(x => x.branchId === branchId);
       if (!b) return showToast("Data cabang tidak ditemukan.", 'error');
 
+      const globalWh = state.config?.jamKerja || {
+        fullIn: '08:00', fullOut: '17:00',
+        halfMorningIn: '08:00', halfMorningOut: '12:00',
+        halfAfternoonIn: '13:00', halfAfternoonOut: '17:00',
+        otStart: '17:30', otMinMins: 30
+      };
+
       document.getElementById('branch-edit-id').value = b.branchId;
       document.getElementById('branch-name').value = b.namaCabang || '';
       document.getElementById('branch-address').value = b.alamat || '';
       document.getElementById('branch-lat').value = b.latitude ?? '';
       document.getElementById('branch-lng').value = b.longitude ?? '';
       document.getElementById('branch-radius').value = b.radiusMeter || 100;
-      document.getElementById('branch-time-in').value = formatTime24(b.jamMasuk || '08:00');
-      document.getElementById('branch-time-out').value = formatTime24(b.jamPulang || '17:00');
+      document.getElementById('branch-time-in').value = formatTime24(b.jamMasuk || globalWh.fullIn || '08:00');
+      document.getElementById('branch-time-out').value = formatTime24(b.jamPulang || globalWh.fullOut || '17:00');
+      document.getElementById('branch-half-morning-in').value = formatTime24(b.halfMorningIn || globalWh.halfMorningIn || '08:00');
+      document.getElementById('branch-half-morning-out').value = formatTime24(b.halfMorningOut || globalWh.halfMorningOut || '12:00');
+      document.getElementById('branch-half-afternoon-in').value = formatTime24(b.halfAfternoonIn || globalWh.halfAfternoonIn || '13:00');
+      document.getElementById('branch-half-afternoon-out').value = formatTime24(b.halfAfternoonOut || globalWh.halfAfternoonOut || '17:00');
+      document.getElementById('branch-ot-start').value = formatTime24(b.otStart || globalWh.otStart || '17:30');
+      document.getElementById('branch-ot-min-mins').value = b.otMinMins || globalWh.otMinMins || 30;
       const admSel = document.getElementById('branch-admin-select');
       if (admSel) admSel.value = b.adminId || '';
 
       document.getElementById('btn-cancel-branch-edit')?.classList.remove('hidden');
-      showToast(`Mengedit cabang "${b.namaCabang}". Ubah data lalu klik Simpan Cabang.`, 'info');
+      showToast(`Mengedit cabang "${b.namaCabang}". Data jam kerja yang sedang dipakai telah dimuat.`, 'info');
       document.getElementById('form-save-branch').scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
 
@@ -4851,6 +5449,12 @@
       document.getElementById('branch-radius').value = 100;
       document.getElementById('branch-time-in').value = '08:00';
       document.getElementById('branch-time-out').value = '17:00';
+      document.getElementById('branch-half-morning-in').value = '';
+      document.getElementById('branch-half-morning-out').value = '';
+      document.getElementById('branch-half-afternoon-in').value = '';
+      document.getElementById('branch-half-afternoon-out').value = '';
+      document.getElementById('branch-ot-start').value = '';
+      document.getElementById('branch-ot-min-mins').value = '';
       document.getElementById('btn-cancel-branch-edit')?.classList.add('hidden');
     };
 
@@ -4868,6 +5472,12 @@
       const radiusMeter = parseInt(document.getElementById('branch-radius').value, 10) || 100;
       const jamMasuk = formatTime24(document.getElementById('branch-time-in').value || '08:00');
       const jamPulang = formatTime24(document.getElementById('branch-time-out').value || '17:00');
+      const rawHalfMIn = document.getElementById('branch-half-morning-in')?.value || '';
+      const rawHalfMOut = document.getElementById('branch-half-morning-out')?.value || '';
+      const rawHalfAIn = document.getElementById('branch-half-afternoon-in')?.value || '';
+      const rawHalfAOut = document.getElementById('branch-half-afternoon-out')?.value || '';
+      const rawOtStart = document.getElementById('branch-ot-start')?.value || '';
+      const rawOtMin = document.getElementById('branch-ot-min-mins')?.value || '';
       const adminId = document.getElementById('branch-admin-select')?.value || '';
       const adminObj = state.branchAdmins.find(a => a.adminId === adminId);
       const adminNama = adminObj ? adminObj.nama : '';
@@ -4886,6 +5496,12 @@
         radiusMeter,
         jamMasuk,
         jamPulang,
+        halfMorningIn: rawHalfMIn ? formatTime24(rawHalfMIn) : '',
+        halfMorningOut: rawHalfMOut ? formatTime24(rawHalfMOut) : '',
+        halfAfternoonIn: rawHalfAIn ? formatTime24(rawHalfAIn) : '',
+        halfAfternoonOut: rawHalfAOut ? formatTime24(rawHalfAOut) : '',
+        otStart: rawOtStart ? formatTime24(rawOtStart) : '',
+        otMinMins: rawOtMin ? Number(rawOtMin) : '',
         adminId,
         adminNama
       };
@@ -5562,6 +6178,7 @@
       const end = document.getElementById('report-date-end')?.value || '';
       const branchSel = document.getElementById('report-branch-select')?.value || 'ALL';
       const empSel = document.getElementById('report-employee-select')?.value || 'ALL';
+      const searchKw = (document.getElementById('report-search-input')?.value || '').trim().toLowerCase();
 
       let sourceRows = state.attendance;
       const sevenDaysAgo = getPastDateStr(7);
@@ -5589,7 +6206,12 @@
         const matchDate = (!start || a.tanggal >= start) && (!end || a.tanggal <= end);
         const matchBranch = branchSel === 'ALL' || a.cabangId === branchSel;
         const matchEmp = empSel === 'ALL' || a.userId === empSel;
-        return matchDate && matchBranch && matchEmp;
+        const matchSearch = !searchKw ||
+          (a.nama || '').toLowerCase().includes(searchKw) ||
+          (a.userId || '').toLowerCase().includes(searchKw) ||
+          (a.divisi || '').toLowerCase().includes(searchKw) ||
+          (a.cabangNama || '').toLowerCase().includes(searchKw);
+        return matchDate && matchBranch && matchEmp && matchSearch;
       }).sort((a, b) => b.tanggal.localeCompare(a.tanggal));
 
       if (!rows.length) {
@@ -5612,17 +6234,21 @@
       docPdf.text(`Dicetak pada: ${formatDateID(getTodayStr())} ${getNowTimeStr()} WITA  |  Total Data: ${rows.length}`, 14, 26);
 
       const tableBody = rows.map(a => {
-        const branch = state.branches.find(b => b.branchId === a.cabangId) || state.branches[0];
-        const schedIn = timeToMinutes(branch?.jamMasuk || '08:00');
-        const schedOut = timeToMinutes(branch?.jamPulang || '17:00');
-        const actIn = timeToMinutes(a.jamMasuk);
-        const actOut = timeToMinutes(a.jamPulang);
+        const info = getAttendanceWorkScheduleInfo(a);
         const devs = [];
-        if (schedIn !== null && actIn !== null && actIn > schedIn) {
-          devs.push(`Terlambat (${formatMinutesReadable(actIn - schedIn)})`);
+        if (info.lateMins > 0) {
+          devs.push(`Terlambat (${formatMinutesReadable(info.lateMins)})`);
         }
-        if (schedOut !== null && actOut !== null && actOut < schedOut) {
-          devs.push(`Pulang Cepat (${formatMinutesReadable(schedOut - actOut)})`);
+        if (info.isHalfDay) {
+          devs.push(`Setengah Hari (${info.halfType})`);
+        } else if (info.isFullDay) {
+          devs.push(`1 Hari Penuh`);
+        }
+        if (info.earlyMins > 0) {
+          devs.push(`Pulang Cepat (${formatMinutesReadable(info.earlyMins)})`);
+        }
+        if (info.otMins > 0) {
+          devs.push(`Lembur (+${formatMinutesReadable(info.otMins)})`);
         }
         return [
           formatDateID(a.tanggal),
@@ -5946,6 +6572,7 @@
 
     window.resetAppIdentityDefault = async () => {
       const cfg = {
+        ...state.config,
         namaAplikasi: "AbsenKu Pro",
         subjudulAplikasi: "Sistem Absensi GPS, Swafoto & Perizinan Cabang"
       };
@@ -5960,6 +6587,80 @@
       }
       applyAppIdentityUI();
       showToast("Nama & sub nama aplikasi dikembalikan ke default.", 'info');
+    };
+
+    document.getElementById('form-work-hours-settings')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (state.role !== 'superadmin') return;
+
+      const jamKerja = {
+        fullIn: formatTime24(document.getElementById('wh-full-in').value || '08:00'),
+        fullOut: formatTime24(document.getElementById('wh-full-out').value || '17:00'),
+        fullMinHours: Number(document.getElementById('wh-full-min-hours').value) || 8,
+        halfMinHours: Number(document.getElementById('wh-half-min-hours').value) || 3,
+        halfMaxHours: Number(document.getElementById('wh-half-max-hours').value) || 5,
+        halfMorningIn: formatTime24(document.getElementById('wh-half-morning-in').value || '08:00'),
+        halfMorningOut: formatTime24(document.getElementById('wh-half-morning-out').value || '12:00'),
+        halfAfternoonIn: formatTime24(document.getElementById('wh-half-afternoon-in').value || '13:00'),
+        halfAfternoonOut: formatTime24(document.getElementById('wh-half-afternoon-out').value || '17:00'),
+        otStart: formatTime24(document.getElementById('wh-ot-start').value || '17:30'),
+        otMinMins: Number(document.getElementById('wh-ot-min-mins').value) || 30
+      };
+
+      if (jamKerja.halfMaxHours < jamKerja.halfMinHours) {
+        return showToast("Maksimal jam setengah hari tidak boleh lebih kecil dari minimalnya.", 'warning');
+      }
+
+      setLoading(true, "Menyimpan Pengaturan Jam Kerja...");
+      try {
+        const cfg = { ...state.config, jamKerja };
+        state.config = cfg;
+        if (IS_LOCAL_TEMP_MODE) {
+          const store = readTempStore();
+          store.config = cfg;
+          writeTempStore(store);
+        } else {
+          await setDoc(docAppConfig, cfg, { merge: true });
+          localStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(cfg));
+        }
+        applyAppIdentityUI();
+        renderAdminReports();
+        showToast("Pengaturan jam kerja (1 hari, setengah hari & lembur) berhasil disimpan!", 'success');
+      } catch (err) {
+        showToast("Gagal menyimpan pengaturan jam kerja: " + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    window.resetWorkHoursDefault = async () => {
+      if (state.role !== 'superadmin') return;
+      const defaultJamKerja = {
+        fullIn: "08:00",
+        fullOut: "17:00",
+        fullMinHours: 8,
+        halfMinHours: 3,
+        halfMaxHours: 5,
+        halfMorningIn: "08:00",
+        halfMorningOut: "12:00",
+        halfAfternoonIn: "13:00",
+        halfAfternoonOut: "17:00",
+        otStart: "17:30",
+        otMinMins: 30
+      };
+      const cfg = { ...state.config, jamKerja: defaultJamKerja };
+      state.config = cfg;
+      if (IS_LOCAL_TEMP_MODE) {
+        const store = readTempStore();
+        store.config = cfg;
+        writeTempStore(store);
+      } else {
+        await setDoc(docAppConfig, cfg, { merge: true });
+        localStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(cfg));
+      }
+      applyAppIdentityUI();
+      renderAdminReports();
+      showToast("Pengaturan jam kerja dikembalikan ke default.", 'info');
     };
 
     window.updateBackupSummaryUI = () => {
