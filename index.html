@@ -526,7 +526,7 @@
             <h3 class="font-bold text-base text-slate-900">Persetujuan Izin & Keluar Jam Kerja</h3>
             <p class="text-xs text-slate-500">Admin Cabang dapat menyetujui atau menolak pengajuan karyawan di cabangnya</p>
           </div>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <select id="filter-leave-category" onchange="renderAdminApprovals(1)" class="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white">
               <option value="ALL">Semua Jenis Izin</option>
               <option value="Izin Jam Kerja">Izin Jam Kerja</option>
@@ -539,9 +539,13 @@
               <option value="Disetujui">Disetujui</option>
               <option value="Ditolak">Ditolak</option>
             </select>
+            <select id="filter-leave-sort" onchange="renderAdminApprovals(1)" class="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white">
+              <option value="ASC">Urutkan: Paling Awal Diajukan</option>
+              <option value="DESC">Urutkan: Terbaru Diajukan</option>
+            </select>
           </div>
         </div>
-        <div id="adm-approval-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        <div id="adm-approval-list" class="flex flex-col gap-3"></div>
         <div id="adm-approval-pagination" class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2"></div>
       </div>
 
@@ -1482,7 +1486,7 @@
       container.innerHTML = `
         <div class="flex items-center gap-2 text-[11px] text-slate-500">
           <span>Menampilkan <strong>${meta.startNum}-${meta.endNum}</strong> dari <strong>${meta.totalItems}</strong> data</span>
-          <select onchange="state.pagination['${stateKey}'].perPage = Number(this.value); ${renderFnName}(1)"
+          <select onchange="changePageSize('${stateKey}', '${renderFnName}', this.value)"
             class="px-2 py-1 border border-slate-300 rounded-lg bg-white text-[11px] font-semibold text-slate-700">
             ${opts}
           </select>
@@ -1500,6 +1504,17 @@
         </div>
       `;
     }
+
+    window.changePageSize = (stateKey, renderFnName, newSize) => {
+      if (!state.pagination[stateKey]) {
+        state.pagination[stateKey] = { page: 1, perPage: 10 };
+      }
+      state.pagination[stateKey].perPage = Number(newSize) || 10;
+      state.pagination[stateKey].page = 1;
+      if (typeof window[renderFnName] === 'function') {
+        window[renderFnName](1);
+      }
+    };
 
     // ==================== UTILITAS UMUM & FORMAT INDONESIA ====================
     async function hashPin(pin) {
@@ -1602,6 +1617,15 @@
       const match = String(timeVal).trim().match(/^(\d{1,2})[:.](\d{2})/);
       if (!match) return timeVal;
       return `${match[1].padStart(2, '0')}:${match[2]}`;
+    }
+
+    function formatSubmittedAt(ts) {
+      if (!ts) return '-';
+      const d = new Date(Number(ts));
+      if (isNaN(d.getTime())) return '-';
+      const tgl = String(d.getDate()).padStart(2, '0') + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear();
+      const jam = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      return `${tgl} • ${jam} WITA`;
     }
 
     function getNowTimeStr() {
@@ -2885,6 +2909,7 @@
           lampiranFoto,
           statusApproval: 'Pending',
           approvedBy: '-',
+          diajukanPada: `${formatDateID(getTodayStr())} ${getNowTimeStr()}`,
           timestamp: Date.now()
         };
 
@@ -2963,6 +2988,7 @@
           lampiranFoto,
           statusApproval: 'Pending',
           approvedBy: '-',
+          diajukanPada: `${formatDateID(getTodayStr())} ${getNowTimeStr()}`,
           timestamp: Date.now()
         };
 
@@ -3010,23 +3036,73 @@
     window.laporKembaliKerja = async () => {
       const leaveId = document.getElementById('emp-active-midleave-banner').dataset.leaveId;
       if (!leaveId) return;
-      const nowTime = getNowTimeStr();
-      setLoading(true, "Mencatat Waktu Kembali Bekerja...");
+
+      if (!state.branches || !state.branches.length) {
+        return showToast("Data cabang penempatan belum tersedia.", 'error');
+      }
+
+      // Pastikan koordinat GPS terbaru sudah terkunci di dalam radius cabang penempatan
+      setLoading(true, "Memvalidasi Lokasi GPS Cabang...");
+      let gpsCheck = null;
       try {
+        if (IS_LOCAL_TEMP_MODE && state.currentGPS && state.currentGPS.isValid) {
+          gpsCheck = state.currentGPS;
+        } else {
+          if (!navigator.geolocation) {
+            throw new Error("Perangkat/Browser tidak mendukung GPS Geolocation.");
+          }
+          const pos = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 10000,
+              maximumAge: 0
+            });
+          });
+          const { latitude, longitude } = pos.coords;
+          const evaluated = state.branches.map(b => {
+            const dist = Math.round(calculateHaversine(latitude, longitude, Number(b.latitude), Number(b.longitude)));
+            return { branch: b, distance: dist, isValid: dist <= Number(b.radiusMeter) };
+          }).sort((a, b) => a.distance - b.distance);
+
+          const best = evaluated.find(e => e.isValid) || evaluated[0];
+          gpsCheck = {
+            lat: latitude,
+            lng: longitude,
+            distance: best.distance,
+            isValid: best.isValid,
+            branch: best.branch
+          };
+          state.currentGPS = gpsCheck;
+        }
+
+        if (!gpsCheck || !gpsCheck.isValid) {
+          const branchName = gpsCheck?.branch?.namaCabang || 'cabang penempatan';
+          const distText = gpsCheck ? ` (${gpsCheck.distance}m dari ${branchName}, maks ${gpsCheck.branch.radiusMeter}m)` : '';
+          throw new Error(`Anda masih di luar radius lokasi penempatan${distText}! Silakan kembali ke area kantor terlebih dahulu.`);
+        }
+
+        const nowTime = getNowTimeStr();
+        setLoading(true, "Mencatat Waktu Kembali Bekerja...");
         if (IS_LOCAL_TEMP_MODE) {
           const store = readTempStore();
           const idx = store.leaves.findIndex(l => l.id === leaveId);
           if (idx !== -1) {
             store.leaves[idx].jamAktualKembali = nowTime;
+            store.leaves[idx].lokasiKembaliCabang = gpsCheck.branch.namaCabang;
+            store.leaves[idx].jarakKembaliMeter = gpsCheck.distance;
             writeTempStore(store);
             syncStateFromTempStore();
           }
         } else {
-          await updateDoc(doc(colLeaves, leaveId), { jamAktualKembali: nowTime });
+          await updateDoc(doc(colLeaves, leaveId), {
+            jamAktualKembali: nowTime,
+            lokasiKembaliCabang: gpsCheck.branch.namaCabang,
+            jarakKembaliMeter: gpsCheck.distance
+          });
         }
-        showToast(`Status kembali bekerja dicatat pukul ${nowTime}.`, 'success');
+        showToast(`Status kembali bekerja di ${gpsCheck.branch.namaCabang} dicatat pukul ${nowTime} (${gpsCheck.distance}m).`, 'success');
       } catch (err) {
-        showToast("Gagal mencatat waktu kembali: " + err.message, 'error');
+        showToast(err.message || "Gagal memvalidasi lokasi GPS atau mencatat waktu kembali.", 'error');
       } finally {
         setLoading(false);
       }
@@ -3104,6 +3180,7 @@
                     <span class="text-[11px] text-slate-500 font-medium">${tglRange}</span>
                     <span class="px-2 py-0.5 rounded text-[10px] font-bold ${badge}">${l.statusApproval}</span>
                   </div>
+                  <p class="text-[10px] font-semibold text-slate-400">Diajukan: ${l.diajukanPada || formatSubmittedAt(l.timestamp)}</p>
                   <p class="text-xs text-slate-600">${l.alasan}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0 self-end sm:self-center">
@@ -3660,6 +3737,7 @@
     window.renderAdminApprovals = (targetPage) => {
       const catFilter = document.getElementById('filter-leave-category').value;
       const statusFilter = document.getElementById('filter-leave-status').value;
+      const sortOrder = document.getElementById('filter-leave-sort')?.value || 'ASC';
       const list = document.getElementById('adm-approval-list');
 
       const items = state.leaves.filter(l => {
@@ -3667,17 +3745,22 @@
         const matchCat = catFilter === 'ALL' || l.jenisIzin === catFilter;
         const matchStat = statusFilter === 'ALL' || l.statusApproval === statusFilter;
         return matchCat && matchStat;
+      }).sort((a, b) => {
+        const ta = Number(a.timestamp || 0);
+        const tb = Number(b.timestamp || 0);
+        return sortOrder === 'ASC' ? ta - tb : tb - ta;
       });
 
       const meta = paginateItems(items, 'approvals', targetPage);
-      renderPaginationBar('adm-approval-pagination', meta, 'approvals', 'renderAdminApprovals', [6, 12, 24]);
+      renderPaginationBar('adm-approval-pagination', meta, 'approvals', 'renderAdminApprovals', [10, 20, 50]);
 
       if (!meta.pagedItems.length) {
-        list.innerHTML = `<div class="col-span-full glass-card p-8 rounded-2xl text-center text-xs text-slate-400">Tidak ada pengajuan izin yang sesuai filter.</div>`;
+        list.innerHTML = `<div class="glass-card p-8 rounded-2xl text-center text-xs text-slate-400">Tidak ada pengajuan izin yang sesuai filter.</div>`;
         return;
       }
 
-      list.innerHTML = meta.pagedItems.map(l => {
+      list.innerHTML = meta.pagedItems.map((l, idx) => {
+        const rowNumber = meta.startNum + idx;
         const isPending = l.statusApproval === 'Pending';
         const isMidLeave = l.jenisIzin === 'Izin Jam Kerja';
         const badge = l.statusApproval === 'Disetujui' ? 'bg-emerald-100 text-emerald-700'
@@ -3687,25 +3770,28 @@
         const durasiStr = hasReturned
           ? calcTimeDuration(l.jamKeluar, l.jamAktualKembali)
           : calcTimeDuration(l.jamKeluar, l.estimasiKembali);
+        const submittedText = l.diajukanPada || formatSubmittedAt(l.timestamp);
         return `
-          <div class="glass-card p-4 rounded-2xl space-y-3 flex flex-col justify-between">
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
+          <div class="glass-card p-4 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="space-y-1.5 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-900 text-white">#${rowNumber}</span>
                 <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-blue-100 text-blue-800">${l.jenisIzin}</span>
                 <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold ${badge}">${l.statusApproval}</span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Diajukan: ${submittedText}</span>
               </div>
               <h4 class="font-bold text-sm text-slate-900">${l.nama} <span class="text-xs font-normal text-slate-500">(${l.userId})</span></h4>
-              <p class="text-[11px] font-semibold text-slate-500">Cabang: ${l.cabangNama} • Tanggal: ${l.tanggalSelesai && l.tanggalSelesai !== l.tanggal ? `${formatDateID(l.tanggal)} s/d ${formatDateID(l.tanggalSelesai)}` : formatDateID(l.tanggal)}</p>
+              <p class="text-[11px] font-semibold text-slate-500">Cabang: ${l.cabangNama} • Tanggal Izin: ${l.tanggalSelesai && l.tanggalSelesai !== l.tanggal ? `${formatDateID(l.tanggal)} s/d ${formatDateID(l.tanggalSelesai)}` : formatDateID(l.tanggal)}</p>
               ${isMidLeave ? `
                 <p class="text-xs text-amber-800 bg-amber-50 p-2 rounded-lg font-medium">
                   Keluar: <strong>${formatTime24(l.jamKeluar)}</strong> | Est. Kembali: <strong>${formatTime24(l.estimasiKembali)}</strong>
-                  ${hasReturned ? `<br><span class="text-emerald-700 font-bold">Aktual Kembali: ${formatTime24(l.jamAktualKembali)} (Durasi: ${durasiStr})</span>` : `<br><span class="text-amber-700">Estimasi Durasi: ${durasiStr}</span>`}
+                  ${hasReturned ? ` • <span class="text-emerald-700 font-bold">Aktual Kembali: ${formatTime24(l.jamAktualKembali)} (Durasi: ${durasiStr})</span>` : ` • <span class="text-amber-700">Estimasi Durasi: ${durasiStr}</span>`}
                 </p>
               ` : ''}
               <p class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-100">"${l.alasan}"</p>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div class="flex flex-wrap lg:flex-col items-center lg:items-end justify-between gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 shrink-0">
               <div class="flex items-center gap-3">
                 ${l.lampiranFoto ? `<button onclick="previewImage('${l.lampiranFoto}')" class="text-xs font-bold text-blue-600 hover:underline">Lihat Bukti</button>` : `<span class="text-[11px] text-slate-400">Tanpa lampiran</span>`}
                 ${isMidLeave ? `<button onclick="openEditMidLeaveModal('${l.id}')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg transition">Edit Detail</button>` : ''}
