@@ -852,7 +852,12 @@
                 </div>
               </div>
               <div class="p-3 bg-amber-50/80 rounded-xl border border-amber-200 space-y-2.5">
-                <span class="block text-[11px] font-extrabold text-amber-900">Jam Setengah Hari & Lembur Cabang Ini</span>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="block text-[11px] font-extrabold text-amber-900">Jam Setengah Hari & Lembur Cabang Ini</span>
+                  <button type="button" onclick="clearBranchCustomWorkHours()" class="px-2 py-1 bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold rounded-lg transition shrink-0">
+                    Kosongkan (Ikuti Global)
+                  </button>
+                </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
                     <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Pagi–Siang (Masuk)</label>
@@ -1513,7 +1518,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-    import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+    import { initializeFirestore, memoryLocalCache, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
     // =========================================================================
     // [WAJIB DIGANTI] KONFIGURASI FIREBASE PROJECT ANDA
@@ -1540,7 +1545,7 @@
       app = initializeApp(firebaseConfig);
       auth = getAuth(app);
       db = initializeFirestore(app, {
-        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+        localCache: memoryLocalCache()
       });
       colBranches = collection(db, 'artifacts', APP_ID, 'public', 'data', 'branches');
       colBranchAdmins = collection(db, 'artifacts', APP_ID, 'public', 'data', 'branch_admins');
@@ -5474,13 +5479,20 @@
       document.getElementById('branch-radius').value = 100;
       document.getElementById('branch-time-in').value = '08:00';
       document.getElementById('branch-time-out').value = '17:00';
+      clearBranchCustomWorkHours(false);
+      document.getElementById('btn-cancel-branch-edit')?.classList.add('hidden');
+    };
+
+    window.clearBranchCustomWorkHours = (notify = true) => {
       document.getElementById('branch-half-morning-in').value = '';
       document.getElementById('branch-half-morning-out').value = '';
       document.getElementById('branch-half-afternoon-in').value = '';
       document.getElementById('branch-half-afternoon-out').value = '';
       document.getElementById('branch-ot-start').value = '';
       document.getElementById('branch-ot-min-mins').value = '';
-      document.getElementById('btn-cancel-branch-edit')?.classList.add('hidden');
+      if (notify) {
+        showToast("Jam setengah hari & lembur cabang dikosongkan. Klik Simpan Cabang agar mengikuti jam global.", 'info');
+      }
     };
 
     document.getElementById('form-save-branch').addEventListener('submit', async (e) => {
@@ -6292,6 +6304,121 @@
         headStyles: { fillColor: [127, 29, 29], textColor: 255, fontStyle: 'bold' },
         alternateRowStyles: { fillColor: [248, 250, 252] }
       });
+
+      // Hitung Rekapitulasi Total Hari Kerja & Akumulasi Waktu per Karyawan
+      const recapMap = new Map();
+      const getOrCreateRecap = (userId, nama, divisi, cabangId, cabangNama) => {
+        if (!recapMap.has(userId)) {
+          const empObj = state.users.find(u => u.userId === userId);
+          recapMap.set(userId, {
+            userId,
+            nama: nama || empObj?.nama || userId,
+            divisi: divisi || empObj?.divisi || '-',
+            cabangId: cabangId || empObj?.cabangId || '',
+            cabangNama: cabangNama || empObj?.cabangNama || '-',
+            workDateValues: new Map(),
+            lateCount: 0,
+            lateMins: 0,
+            earlyCount: 0,
+            earlyMins: 0,
+            midLeaveCount: 0,
+            midLeaveMins: 0
+          });
+        }
+        return recapMap.get(userId);
+      };
+
+      rows.forEach(a => {
+        const info = getAttendanceWorkScheduleInfo(a);
+        const rec = getOrCreateRecap(a.userId, a.nama, a.divisi, a.cabangId, a.cabangNama);
+        if (a.tanggal) {
+          const dayValue = info.isHalfDay ? 0.5 : 1;
+          const prev = rec.workDateValues.get(a.tanggal) || 0;
+          if (dayValue > prev) rec.workDateValues.set(a.tanggal, dayValue);
+        }
+        if (info.lateMins > 0) {
+          rec.lateCount += 1;
+          rec.lateMins += info.lateMins;
+        }
+        if (info.earlyMins > 0) {
+          rec.earlyCount += 1;
+          rec.earlyMins += info.earlyMins;
+        }
+      });
+
+      const midLeavesForPdf = filterByAdminScope(state.leaves).filter(l => {
+        if (l.jenisIzin !== 'Izin Jam Kerja') return false;
+        if (l.statusApproval === 'Ditolak') return false;
+        const matchDate = (!start || l.tanggal >= start) && (!end || l.tanggal <= end);
+        const matchBranch = branchSel === 'ALL' || l.cabangId === branchSel;
+        const matchEmp = empSel === 'ALL' || l.userId === empSel;
+        const matchSearch = !searchKw ||
+          (l.nama || '').toLowerCase().includes(searchKw) ||
+          (l.userId || '').toLowerCase().includes(searchKw) ||
+          (l.divisi || '').toLowerCase().includes(searchKw) ||
+          (l.cabangNama || '').toLowerCase().includes(searchKw);
+        return matchDate && matchBranch && matchEmp && matchSearch;
+      });
+
+      midLeavesForPdf.forEach(l => {
+        const rec = getOrCreateRecap(l.userId, l.nama, l.divisi, l.cabangId, l.cabangNama);
+        const tOut = timeToMinutes(l.jamKeluar);
+        const hasActual = l.jamAktualKembali && l.jamAktualKembali !== '-';
+        const tBack = timeToMinutes(hasActual ? l.jamAktualKembali : l.estimasiKembali);
+        rec.midLeaveCount += 1;
+        if (tOut !== null && tBack !== null && tBack > tOut) {
+          rec.midLeaveMins += (tBack - tOut);
+        }
+      });
+
+      const recapList = Array.from(recapMap.values()).sort((a, b) => {
+        const totalA = a.lateMins + a.earlyMins + a.midLeaveMins;
+        const totalB = b.lateMins + b.earlyMins + b.midLeaveMins;
+        if (totalB !== totalA) return totalB - totalA;
+        return (a.nama || '').localeCompare(b.nama || '');
+      });
+
+      if (recapList.length) {
+        const nextY = (docPdf.lastAutoTable?.finalY || 31) + 10;
+        const startYRecap = nextY > 175 ? (docPdf.addPage(), 15) : nextY;
+
+        docPdf.setFontSize(11);
+        docPdf.setFont(undefined, 'bold');
+        docPdf.text('Rekapitulasi Total Hari Kerja & Akumulasi Waktu per Karyawan', 14, startYRecap);
+        docPdf.setFontSize(8.5);
+        docPdf.setFont(undefined, 'normal');
+        docPdf.text(`Periode: ${periodText}  |  Total Karyawan: ${recapList.length}`, 14, startYRecap + 5);
+
+        const fmtPdfRecap = (mins, count) => {
+          if (!count && !mins) return '-';
+          return `${formatMinutesReadable(mins) || '0 Menit'} (${count}x)`;
+        };
+
+        const recapBody = recapList.map(r => {
+          const workDays = Array.from(r.workDateValues.values()).reduce((sum, v) => sum + v, 0);
+          const workDaysLabel = Number.isInteger(workDays) ? `${workDays} Hari` : `${workDays.toFixed(1)} Hari`;
+          const totalMins = r.lateMins + r.earlyMins + r.midLeaveMins;
+          return [
+            `${r.nama}\n(${r.userId} • ${r.divisi})`,
+            r.cabangNama,
+            workDaysLabel,
+            fmtPdfRecap(r.lateMins, r.lateCount),
+            fmtPdfRecap(r.earlyMins, r.earlyCount),
+            fmtPdfRecap(r.midLeaveMins, r.midLeaveCount),
+            totalMins > 0 ? formatMinutesReadable(totalMins) : '0 Menit'
+          ];
+        });
+
+        docPdf.autoTable({
+          startY: startYRecap + 8,
+          head: [['Karyawan', 'Cabang', 'Total Hari Kerja', 'Terlambat', 'Pulang Cepat', 'Izin Jam Kerja', 'Total Waktu']],
+          body: recapBody,
+          theme: 'grid',
+          styles: { fontSize: 8, cellPadding: 2.5 },
+          headStyles: { fillColor: [29, 78, 216], textColor: 255, fontStyle: 'bold' },
+          alternateRowStyles: { fillColor: [248, 250, 252] }
+        });
+      }
 
       docPdf.save(`Laporan_Absensi_${start || getTodayStr()}_${end || getTodayStr()}.pdf`);
       showToast("Laporan absensi berhasil diekspor ke PDF!", 'success');
