@@ -616,6 +616,15 @@
                 </svg>
                 <span>Export PDF</span>
               </button>
+              <button type="button" id="btn-export-att-per-emp-pdf" onclick="exportAttendancePerEmployeeToPDF()" class="hidden px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition inline-flex items-center gap-1.5">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                <span>PDF per Karyawan</span>
+              </button>
               <button type="button" id="btn-delete-selected-att" disabled onclick="deleteSelectedAttendance()" class="hidden px-4 py-2 bg-red-700 hover:bg-red-800 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed disabled:shadow-none text-white text-xs font-bold rounded-xl shadow-sm transition inline-flex items-center gap-1.5">
                 <span>🗑️</span> Hapus Terpilih (<span id="selected-att-count">0</span>)
               </button>
@@ -1051,8 +1060,9 @@
           </div>
           <form id="form-save-violation" class="space-y-3">
             <input type="hidden" id="vio-edit-id" />
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Karyawan</label>
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-slate-700">Pilih Karyawan</label>
+              <input type="text" id="vio-form-emp-search" oninput="populateViolationEmployeeSelect()" placeholder="Cari nama, ID, atau cabang karyawan..." class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-rose-500 outline-none" />
               <select id="vio-form-emp" required class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white font-semibold"></select>
             </div>
             <div class="grid grid-cols-2 gap-2">
@@ -3928,6 +3938,7 @@
       }
 
       document.getElementById('btn-export-att-pdf')?.classList.toggle('hidden', !isSuper);
+      document.getElementById('btn-export-att-per-emp-pdf')?.classList.toggle('hidden', !isSuper);
       document.getElementById('btn-export-midleave-pdf')?.classList.toggle('hidden', !isSuper);
       document.getElementById('btn-export-approval-pdf')?.classList.toggle('hidden', !isSuper);
       document.getElementById('btn-delete-selected-approval')?.classList.toggle('hidden', !isSuper);
@@ -6424,6 +6435,186 @@
       showToast("Laporan absensi berhasil diekspor ke PDF!", 'success');
     };
 
+    window.exportAttendancePerEmployeeToPDF = async () => {
+      if (state.role !== 'superadmin') {
+        return showToast("Fitur Export PDF per Karyawan hanya untuk Super Admin.", 'error');
+      }
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        return showToast("Library PDF sedang dimuat, coba sesaat lagi.", 'warning');
+      }
+
+      const start = document.getElementById('report-date-start')?.value || '';
+      const end = document.getElementById('report-date-end')?.value || '';
+      const branchSel = document.getElementById('report-branch-select')?.value || 'ALL';
+      const empSel = document.getElementById('report-employee-select')?.value || 'ALL';
+      const searchKw = (document.getElementById('report-search-input')?.value || '').trim().toLowerCase();
+
+      let sourceRows = state.attendance;
+      const sevenDaysAgo = getPastDateStr(7);
+      if (!IS_LOCAL_TEMP_MODE && start && start < sevenDaysAgo) {
+        const rangeKey = `${start}_${end || getTodayStr()}_${branchSel}`;
+        if (state.queryCache.attRangeKey === rangeKey) {
+          sourceRows = state.queryCache.attRows;
+        } else {
+          try {
+            const constraints = [where("tanggal", ">=", start)];
+            if (end) constraints.push(where("tanggal", "<=", end));
+            if (branchSel !== 'ALL') constraints.push(where("cabangId", "==", branchSel));
+            constraints.push(limit(500));
+            const snap = await getDocs(query(colAttendance, ...constraints));
+            sourceRows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            state.queryCache.attRangeKey = rangeKey;
+            state.queryCache.attRows = sourceRows;
+          } catch (err) {
+            console.warn("Fallback ke cache lokal saat Export PDF per Karyawan:", err);
+          }
+        }
+      }
+
+      const rows = filterByAdminScope(sourceRows).filter(a => {
+        const matchDate = (!start || a.tanggal >= start) && (!end || a.tanggal <= end);
+        const matchBranch = branchSel === 'ALL' || a.cabangId === branchSel;
+        const matchEmp = empSel === 'ALL' || a.userId === empSel;
+        const matchSearch = !searchKw ||
+          (a.nama || '').toLowerCase().includes(searchKw) ||
+          (a.userId || '').toLowerCase().includes(searchKw) ||
+          (a.divisi || '').toLowerCase().includes(searchKw) ||
+          (a.cabangNama || '').toLowerCase().includes(searchKw);
+        return matchDate && matchBranch && matchEmp && matchSearch;
+      });
+
+      const midLeaves = filterByAdminScope(state.leaves).filter(l => {
+        if (l.jenisIzin !== 'Izin Jam Kerja') return false;
+        if (l.statusApproval === 'Ditolak') return false;
+        const matchDate = (!start || l.tanggal >= start) && (!end || l.tanggal <= end);
+        const matchBranch = branchSel === 'ALL' || l.cabangId === branchSel;
+        const matchEmp = empSel === 'ALL' || l.userId === empSel;
+        const matchSearch = !searchKw ||
+          (l.nama || '').toLowerCase().includes(searchKw) ||
+          (l.userId || '').toLowerCase().includes(searchKw) ||
+          (l.divisi || '').toLowerCase().includes(searchKw) ||
+          (l.cabangNama || '').toLowerCase().includes(searchKw);
+        return matchDate && matchBranch && matchEmp && matchSearch;
+      });
+
+      const empMap = new Map();
+      const getEmpBucket = (userId, nama, divisi, cabangNama) => {
+        if (!empMap.has(userId)) {
+          const empObj = state.users.find(u => u.userId === userId);
+          empMap.set(userId, {
+            userId,
+            nama: nama || empObj?.nama || userId,
+            divisi: divisi || empObj?.divisi || '-',
+            cabangNama: cabangNama || empObj?.cabangNama || '-',
+            attRows: [],
+            midLeaves: []
+          });
+        }
+        return empMap.get(userId);
+      };
+
+      rows.forEach(a => getEmpBucket(a.userId, a.nama, a.divisi, a.cabangNama).attRows.push(a));
+      midLeaves.forEach(l => getEmpBucket(l.userId, l.nama, l.divisi, l.cabangNama).midLeaves.push(l));
+
+      const empList = Array.from(empMap.values()).sort((a, b) => (a.nama || '').localeCompare(b.nama || ''));
+      if (!empList.length) {
+        return showToast("Tidak ada data absensi untuk diekspor ke PDF per karyawan.", 'warning');
+      }
+
+      const { jsPDF } = window.jspdf;
+      const docPdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const appName = (state.config?.namaAplikasi || 'AbsenKu Pro').trim();
+      const periodText = `${start ? formatDateID(start) : 'Awal'} s/d ${end ? formatDateID(end) : 'Sekarang'}`;
+
+      empList.forEach((emp, idx) => {
+        if (idx > 0) docPdf.addPage();
+
+        const sortedAtt = emp.attRows.sort((a, b) => (a.tanggal || '').localeCompare(b.tanggal || ''));
+        const workDateValues = new Map();
+        let lateCount = 0, lateMins = 0, earlyCount = 0, earlyMins = 0, midCount = 0, midMins = 0;
+
+        const bodyRows = sortedAtt.map(a => {
+          const info = getAttendanceWorkScheduleInfo(a);
+          if (a.tanggal) {
+            const dayVal = info.isHalfDay ? 0.5 : 1;
+            const prev = workDateValues.get(a.tanggal) || 0;
+            if (dayVal > prev) workDateValues.set(a.tanggal, dayVal);
+          }
+          if (info.lateMins > 0) { lateCount += 1; lateMins += info.lateMins; }
+          if (info.earlyMins > 0) { earlyCount += 1; earlyMins += info.earlyMins; }
+
+          const devs = [];
+          if (info.lateMins > 0) devs.push(`Terlambat (${formatMinutesReadable(info.lateMins)})`);
+          if (info.isHalfDay) {
+            devs.push(info.isSingleScanHalfDay ? `${info.halfType} • Absen 1x` : `Setengah Hari (${info.halfType})`);
+          } else if (info.isFullDay) {
+            devs.push('1 Hari Penuh');
+          }
+          if (info.earlyMins > 0) devs.push(`Pulang Cepat (${formatMinutesReadable(info.earlyMins)})`);
+          if (info.otMins > 0) devs.push(`Lembur (+${formatMinutesReadable(info.otMins)})`);
+
+          return [
+            formatDateID(a.tanggal),
+            a.cabangNama || emp.cabangNama,
+            formatTime24(a.jamMasuk),
+            formatTime24(a.jamPulang),
+            info.isSingleScanHalfDay ? '0.5 Hari' : (a.statusMasuk || '-'),
+            devs.length ? devs.join(', ') : 'Sesuai Jadwal'
+          ];
+        });
+
+        emp.midLeaves.forEach(l => {
+          const tOut = timeToMinutes(l.jamKeluar);
+          const hasActual = l.jamAktualKembali && l.jamAktualKembali !== '-';
+          const tBack = timeToMinutes(hasActual ? l.jamAktualKembali : l.estimasiKembali);
+          midCount += 1;
+          if (tOut !== null && tBack !== null && tBack > tOut) midMins += (tBack - tOut);
+        });
+
+        const workDays = Array.from(workDateValues.values()).reduce((s, v) => s + v, 0);
+        const workDaysLabel = Number.isInteger(workDays) ? `${workDays} Hari` : `${workDays.toFixed(1)} Hari`;
+        const totalMins = lateMins + earlyMins + midMins;
+
+        docPdf.setFontSize(13);
+        docPdf.setFont(undefined, 'bold');
+        docPdf.text(`Laporan Absensi Karyawan - ${appName}`, 14, 14);
+        docPdf.setFontSize(9.5);
+        docPdf.text(`${emp.nama} (${emp.userId})  •  Divisi: ${emp.divisi}  •  Cabang: ${emp.cabangNama}`, 14, 20);
+        docPdf.setFontSize(8.5);
+        docPdf.setFont(undefined, 'normal');
+        docPdf.text(`Periode: ${periodText}  |  Halaman ${idx + 1} dari ${empList.length} karyawan  |  Dicetak: ${formatDateID(getTodayStr())} ${getNowTimeStr()} WITA`, 14, 25);
+
+        docPdf.autoTable({
+          startY: 29,
+          head: [['Tanggal', 'Cabang', 'Masuk', 'Pulang', 'Status', 'Keterangan Waktu']],
+          body: bodyRows.length ? bodyRows : [['-', emp.cabangNama, '-', '-', '-', 'Tidak ada data absensi']],
+          theme: 'grid',
+          styles: { fontSize: 8, cellPadding: 2.2 },
+          headStyles: { fillColor: [127, 29, 29], textColor: 255, fontStyle: 'bold' },
+          alternateRowStyles: { fillColor: [248, 250, 252] }
+        });
+
+        const summaryY = (docPdf.lastAutoTable?.finalY || 29) + 6;
+        docPdf.autoTable({
+          startY: summaryY,
+          head: [['Total Hari Kerja', 'Terlambat', 'Pulang Cepat', 'Izin Jam Kerja', 'Total Waktu Akumulasi']],
+          body: [[
+            workDaysLabel,
+            lateCount ? `${formatMinutesReadable(lateMins)} (${lateCount}x)` : '-',
+            earlyCount ? `${formatMinutesReadable(earlyMins)} (${earlyCount}x)` : '-',
+            midCount ? `${formatMinutesReadable(midMins)} (${midCount}x)` : '-',
+            totalMins > 0 ? formatMinutesReadable(totalMins) : '0 Menit'
+          ]],
+          theme: 'grid',
+          styles: { fontSize: 8.5, cellPadding: 2.5, halign: 'center', fontStyle: 'bold' },
+          headStyles: { fillColor: [29, 78, 216], textColor: 255, fontStyle: 'bold' }
+        });
+      });
+
+      docPdf.save(`Laporan_Absensi_Per_Karyawan_${start || getTodayStr()}_${end || getTodayStr()}.pdf`);
+      showToast(`PDF laporan ${empList.length} karyawan berhasil dibuat (1 karyawan per halaman)!`, 'success');
+    };
+
     window.exportMidLeaveReportToPDF = () => {
       if (state.role !== 'superadmin') {
         return showToast("Fitur Export PDF Laporan Izin Jam Kerja hanya untuk Super Admin.", 'error');
@@ -6524,9 +6715,16 @@
     window.populateViolationEmployeeSelect = () => {
       const sel = document.getElementById('vio-form-emp');
       if (!sel) return;
-      const scopedUsers = filterByAdminScope(state.users);
+      const prevVal = sel.value;
+      const kw = (document.getElementById('vio-form-emp-search')?.value || '').trim().toLowerCase();
+      const scopedUsers = filterByAdminScope(state.users).filter(u => {
+        if (!kw) return true;
+        return (u.nama || '').toLowerCase().includes(kw) ||
+               (u.userId || '').toLowerCase().includes(kw) ||
+               (u.cabangNama || '').toLowerCase().includes(kw);
+      });
       if (!scopedUsers.length) {
-        sel.innerHTML = `<option value="">-- Belum ada karyawan --</option>`;
+        sel.innerHTML = `<option value="">-- ${kw ? 'Karyawan tidak ditemukan' : 'Belum ada karyawan'} --</option>`;
         return;
       }
       sel.innerHTML = scopedUsers
@@ -6534,6 +6732,9 @@
         .sort((a, b) => (a.nama || '').localeCompare(b.nama || ''))
         .map(u => `<option value="${u.userId}">${u.nama} (${u.userId}) • ${u.cabangNama || '-'}</option>`)
         .join('');
+      if (prevVal && scopedUsers.some(u => u.userId === prevVal)) {
+        sel.value = prevVal;
+      }
     };
 
     window.resetViolationForm = () => {
@@ -6541,6 +6742,9 @@
       if (form) form.reset();
       const idEl = document.getElementById('vio-edit-id');
       if (idEl) idEl.value = '';
+      const searchEl = document.getElementById('vio-form-emp-search');
+      if (searchEl) searchEl.value = '';
+      populateViolationEmployeeSelect();
       const dateEl = document.getElementById('vio-form-date');
       const timeEl = document.getElementById('vio-form-time');
       if (dateEl) dateEl.value = getTodayStr();
@@ -6551,6 +6755,9 @@
       if (state.role !== 'superadmin') return;
       const v = state.violations.find(item => item.id === vioId);
       if (!v) return showToast("Data pelanggaran tidak ditemukan.", 'error');
+      const searchEl = document.getElementById('vio-form-emp-search');
+      if (searchEl) searchEl.value = '';
+      populateViolationEmployeeSelect();
       document.getElementById('vio-edit-id').value = v.id;
       document.getElementById('vio-form-emp').value = v.userId;
       document.getElementById('vio-form-date').value = v.tanggal || getTodayStr();
