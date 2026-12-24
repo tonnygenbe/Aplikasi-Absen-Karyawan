@@ -4936,7 +4936,7 @@
                 <span class="text-[10px] text-slate-500">Oleh: ${l.approvedBy || '-'}</span>
                 <div class="flex flex-wrap items-center gap-1 pt-1 no-print">
                   ${l.lampiranFoto ? `<button type="button" onclick="previewImage('${l.lampiranFoto}')" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold hover:bg-blue-100">Bukti</button>` : ''}
-                  <button type="button" onclick="openEditMidLeaveModal('${l.id}')" class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold hover:bg-slate-200">Edit</button>
+                  ${isSuper ? `<button type="button" onclick="openEditMidLeaveModal('${l.id}')" class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold hover:bg-slate-200">Edit</button>` : ''}
                   ${isSuper ? `<button type="button" onclick="deleteSingleMidLeave('${l.id}')" class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold hover:bg-rose-100">Hapus</button>` : ''}
                 </div>
               </div>
