@@ -4540,7 +4540,94 @@
         return matchDate && matchBranch && matchEmp && matchSearch;
       }).sort((a, b) => b.tanggal.localeCompare(a.tanggal));
 
-      const meta = paginateItems(rows, 'reports', targetPage);
+      // Bangun baris virtual untuk karyawan yang TIDAK absen pada rentang tanggal filter
+      const missingRows = [];
+      const todayStr = getTodayStr();
+      const nowMins = timeToMinutes(getNowTimeStr());
+      const globalWh = state.config?.jamKerja || { fullIn: '08:00', fullOut: '17:00' };
+
+      if (start && end && start <= end) {
+        const attKeySet = new Set(rows.map(a => `${a.userId}__${a.tanggal}`));
+        const targetUsers = filterByAdminScope(state.users).filter(u => {
+          if (u.aktif === false) return false;
+          const matchBranch = branchSel === 'ALL' || u.cabangId === branchSel;
+          const matchEmp = empSel === 'ALL' || u.userId === empSel;
+          const matchSearch = !searchKw ||
+            (u.nama || '').toLowerCase().includes(searchKw) ||
+            (u.userId || '').toLowerCase().includes(searchKw) ||
+            (u.divisi || '').toLowerCase().includes(searchKw) ||
+            (u.cabangNama || '').toLowerCase().includes(searchKw);
+          return matchBranch && matchEmp && matchSearch;
+        });
+
+        const dateList = [];
+        const cur = new Date(start + 'T00:00:00');
+        const endDateObj = new Date(end + 'T00:00:00');
+        let guard = 0;
+        while (cur <= endDateObj && guard < 62) {
+          const iso = cur.getFullYear() + '-' + String(cur.getMonth() + 1).padStart(2, '0') + '-' + String(cur.getDate()).padStart(2, '0');
+          dateList.push(iso);
+          cur.setDate(cur.getDate() + 1);
+          guard++;
+        }
+
+        dateList.forEach(tgl => {
+          if (tgl > todayStr) return;
+          targetUsers.forEach(u => {
+            if (attKeySet.has(`${u.userId}__${tgl}`)) return;
+
+            const branch = state.branches.find(b => b.branchId === u.cabangId);
+            const isBranchCustomHours = Boolean(
+              branch?.halfMorningIn || branch?.halfMorningOut ||
+              branch?.halfAfternoonIn || branch?.halfAfternoonOut ||
+              branch?.otStart || branch?.otMinMins ||
+              (branch?.jamMasuk && branch.jamMasuk !== globalWh.fullIn) ||
+              (branch?.jamPulang && branch.jamPulang !== globalWh.fullOut)
+            );
+            const cutoffMins = timeToMinutes(isBranchCustomHours ? '16:30' : '17:00');
+            const isPastCutoff = (tgl < todayStr) || (tgl === todayStr && nowMins !== null && cutoffMins !== null && nowMins >= cutoffMins);
+
+            const leaveMatch = state.leaves.find(l =>
+              l.userId === u.userId &&
+              l.jenisIzin !== 'Izin Jam Kerja' &&
+              l.statusApproval !== 'Ditolak' &&
+              tgl >= (l.tanggal || '') &&
+              tgl <= (l.tanggalSelesai || l.tanggal || '')
+            );
+
+            let virtualStatus = 'Belum Absen';
+            if (leaveMatch) {
+              virtualStatus = `Izin: ${leaveMatch.jenisIzin}`;
+            } else if (isPastCutoff) {
+              virtualStatus = 'Alpha';
+            }
+
+            missingRows.push({
+              id: `VIRTUAL_${u.userId}_${tgl}`,
+              isVirtual: true,
+              userId: u.userId,
+              nama: u.nama,
+              divisi: u.divisi || '-',
+              cabangId: u.cabangId,
+              cabangNama: u.cabangNama || (branch?.namaCabang || '-'),
+              tanggal: tgl,
+              jamMasuk: '-',
+              jamPulang: '-',
+              statusMasuk: virtualStatus,
+              fotoMasuk: '',
+              fotoPulang: ''
+            });
+          });
+        });
+      }
+
+      const displayRows = [...rows, ...missingRows].sort((a, b) => {
+        const cmp = (b.tanggal || '').localeCompare(a.tanggal || '');
+        if (cmp !== 0) return cmp;
+        return (a.nama || '').localeCompare(b.nama || '');
+      });
+
+      const meta = paginateItems(displayRows, 'reports', targetPage);
       renderPaginationBar('adm-report-pagination', meta, 'reports', 'renderAdminReports', [5, 10, 25, 50]);
 
       const isSuper = state.role === 'superadmin';
@@ -4551,19 +4638,36 @@
         tbody.innerHTML = `<tr><td colspan="${isSuper ? 10 : 9}" class="p-6 text-center text-slate-400">Tidak ada data absensi pada rentang filter ini.</td></tr>`;
       } else {
         tbody.innerHTML = meta.pagedItems.map(a => {
-          const isChecked = selectedAttendanceIds.has(a.id);
-          const info = getAttendanceWorkScheduleInfo(a);
-          const statusLabel = info.isSingleScanHalfDay ? '0.5 Hari' : a.statusMasuk;
-          const statusCls = info.isSingleScanHalfDay
-            ? 'bg-orange-100 text-orange-800'
-            : (a.statusMasuk === 'Terlambat' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700');
+          const isVirtual = Boolean(a.isVirtual);
+          const isChecked = !isVirtual && selectedAttendanceIds.has(a.id);
+          const info = isVirtual ? null : getAttendanceWorkScheduleInfo(a);
+          const statusLabel = isVirtual
+            ? a.statusMasuk
+            : (info.isSingleScanHalfDay ? '0.5 Hari' : a.statusMasuk);
+          const statusCls = isVirtual
+            ? (a.statusMasuk === 'Alpha'
+                ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                : a.statusMasuk.startsWith('Izin:')
+                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                  : 'bg-slate-200 text-slate-700')
+            : (info.isSingleScanHalfDay
+                ? 'bg-orange-100 text-orange-800'
+                : (a.statusMasuk === 'Terlambat' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'));
+          const ketHtml = isVirtual
+            ? (a.statusMasuk === 'Alpha'
+                ? `<span class="inline-block px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">Tidak Hadir (0 Hari Kerja)</span>`
+                : a.statusMasuk.startsWith('Izin:')
+                  ? `<span class="inline-block px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">Ada Pengajuan Izin</span>`
+                  : `<span class="text-[11px] font-semibold text-slate-500">Menunggu Absen</span>`)
+            : getAttendanceDeviationBadgeHtml(a);
           return `
-            <tr class="hover:bg-slate-50 ${isChecked ? 'bg-rose-50/60' : ''}">
+            <tr class="hover:bg-slate-50 ${isChecked ? 'bg-rose-50/60' : ''} ${isVirtual && a.statusMasuk === 'Alpha' ? 'bg-rose-50/30' : ''}">
               ${isSuper ? `
               <td class="px-2.5 py-2.5 sm:p-3 text-center no-print">
+                ${isVirtual ? `<span class="text-slate-300">-</span>` : `
                 <input type="checkbox" class="att-row-checkbox w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
                   data-attid="${a.id}" ${isChecked ? 'checked' : ''}
-                  onchange="toggleSelectAttendance('${a.id}', this.checked)" />
+                  onchange="toggleSelectAttendance('${a.id}', this.checked)" />`}
               </td>` : ''}
               <td class="px-2.5 py-2.5 sm:p-3 font-medium whitespace-nowrap">${formatDateID(a.tanggal)}</td>
               <td class="px-2.5 py-2.5 sm:p-3 min-w-[160px]">
@@ -4576,7 +4680,7 @@
               <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap">
                 <span class="px-2 py-0.5 rounded text-[10px] font-bold ${statusCls}">${statusLabel}</span>
               </td>
-              <td class="px-2.5 py-2.5 sm:p-3 whitespace-nowrap">${getAttendanceDeviationBadgeHtml(a)}</td>
+              <td class="px-2.5 py-2.5 sm:p-3 whitespace-nowrap">${ketHtml}</td>
               <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap no-print">
                 <div class="inline-flex items-center gap-1.5">
                   ${a.fotoMasuk ? `<button type="button" onclick="previewImage('${a.fotoMasuk}')" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold hover:bg-blue-100">Masuk</button>` : ''}
@@ -4585,7 +4689,7 @@
                 </div>
               </td>
               <td class="px-2.5 py-2.5 sm:p-3 text-right whitespace-nowrap no-print">
-                ${isSuper ? `
+                ${(isSuper && !isVirtual) ? `
                   <div class="inline-flex items-center gap-1">
                     <button type="button" onclick="openEditAttendanceModal('${a.id}')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[10px] font-bold transition">Edit</button>
                     <button type="button" onclick="deleteSingleAttendance('${a.id}')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-[10px] font-bold transition">Hapus</button>
