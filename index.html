@@ -2760,18 +2760,18 @@
         }
 
         // Mode Firebase Aktif: Muat identitas aplikasi dari cache lokal dulu
+        // Mode Firebase Aktif: Muat dari cache lokal dulu agar cepat, lalu selalu sinkronkan dari Firestore
         try {
           const cachedCfg = localStorage.getItem(CONFIG_CACHE_KEY);
           if (cachedCfg) {
             state.config = { ...state.config, ...JSON.parse(cachedCfg) };
             applyAppIdentityUI();
-          } else {
-            const cfgSnap = await getDoc(docAppConfig);
-            if (cfgSnap.exists()) {
-              state.config = { ...state.config, ...cfgSnap.data() };
-              localStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(state.config));
-              applyAppIdentityUI();
-            }
+          }
+          const cfgSnap = await getDoc(docAppConfig);
+          if (cfgSnap.exists()) {
+            state.config = { ...state.config, ...cfgSnap.data() };
+            localStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(state.config));
+            applyAppIdentityUI();
           }
         } catch (e) {
           console.warn("Konfigurasi aplikasi menggunakan nilai bawaan:", e);
@@ -4013,7 +4013,7 @@
         : colUsers;
 
       const qRecentAtt = hasBranchScope
-        ? query(colAttendance, where("cabangId", "in", branchIdsScope), where("tanggal", ">=", sevenDaysAgo), limit(150))
+        ? query(colAttendance, where("cabangId", "in", branchIdsScope), limit(500))
         : query(colAttendance, where("tanggal", ">=", sevenDaysAgo), limit(250));
 
       const qRecentLeaves = (hasBranchScope && !isGatsuAdmin)
@@ -4043,6 +4043,9 @@
           renderAdminReports();
           updateBackupSummaryUI();
         });
+      }, (err) => {
+        console.error("Gagal memuat absensi Admin Cabang:", err);
+        showToast("Gagal memuat data absensi: " + err.message, 'error');
       });
 
       const unsubLeaves = onSnapshot(qRecentLeaves, (snap) => {
@@ -4714,8 +4717,14 @@
     };
 
     window.renderAdminReports = async (targetPage) => {
-      const start = document.getElementById('report-date-start').value;
-      const end = document.getElementById('report-date-end').value;
+      const startEl = document.getElementById('report-date-start');
+      const endEl = document.getElementById('report-date-end');
+      const todayDefault = getTodayStr();
+      if (startEl && !startEl.value) startEl.value = todayDefault;
+      if (endEl && !endEl.value) endEl.value = todayDefault;
+
+      const start = startEl ? startEl.value : todayDefault;
+      const end = endEl ? endEl.value : todayDefault;
       const branchSel = document.getElementById('report-branch-select').value;
       const empSel = document.getElementById('report-employee-select')?.value || 'ALL';
       const searchKw = (document.getElementById('report-search-input')?.value || '').trim().toLowerCase();
@@ -4725,14 +4734,21 @@
       const sevenDaysAgo = getPastDateStr(7);
 
       if (!IS_LOCAL_TEMP_MODE && start && start < sevenDaysAgo) {
-        const rangeKey = `${start}_${end || getTodayStr()}_${branchSel}`;
+        const rangeKey = `${start}_${end || todayDefault}_${branchSel}`;
         if (state.queryCache.attRangeKey === rangeKey) {
           sourceRows = state.queryCache.attRows;
         } else {
           try {
-            const constraints = [where("tanggal", ">=", start)];
-            if (end) constraints.push(where("tanggal", "<=", end));
-            if (branchSel !== 'ALL') constraints.push(where("cabangId", "==", branchSel));
+            const isBranchScopedAdmin = state.role === 'branch_admin';
+            const constraints = [];
+            if (branchSel !== 'ALL') {
+              constraints.push(where("cabangId", "==", branchSel));
+            } else if (!isBranchScopedAdmin) {
+              constraints.push(where("tanggal", ">=", start));
+              if (end) constraints.push(where("tanggal", "<=", end));
+            } else if (state.managedBranchIds.length > 0 && state.managedBranchIds.length <= 10) {
+              constraints.push(where("cabangId", "in", state.managedBranchIds));
+            }
             constraints.push(limit(500));
             const snap = await getDocs(query(colAttendance, ...constraints));
             sourceRows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
