@@ -1258,6 +1258,53 @@
           </form>
         </div>
 
+        <!-- Kartu Pengaturan Hari Libur Toko (Default: Hari Minggu Libur) -->
+        <div class="glass-card p-6 rounded-2xl space-y-4 border-t-4 border-rose-600">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-base text-slate-900">Pengaturan Hari Libur Toko</h3>
+              <p class="text-xs text-slate-500">Secara default hari <strong>Minggu</strong> toko libur. Karyawan yang tidak absen pada hari libur tidak dihitung <strong>Alpha</strong>.</p>
+            </div>
+            <button type="button" onclick="toggleHolidaySettingsPanel()" id="btn-toggle-holiday-panel" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow transition shrink-0">
+              📅 Atur Hari Libur
+            </button>
+          </div>
+
+          <div id="holiday-settings-panel" class="hidden space-y-4 pt-3 border-t border-slate-200">
+            <div class="p-4 rounded-xl bg-rose-50/70 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p class="text-xs font-bold text-rose-900">Hari Libur Mingguan Default</p>
+                <p class="text-[11px] text-rose-700">Aktifkan jika toko libur rutin setiap hari Minggu.</p>
+              </div>
+              <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-rose-900 select-none">
+                <input type="checkbox" id="holiday-sunday-default" checked class="w-4 h-4 rounded border-rose-300 text-rose-600 focus:ring-rose-500" />
+                <span>Hari Minggu Libur</span>
+              </label>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+              <p class="text-xs font-bold text-slate-800">Tambah Tanggal Libur Khusus / Hari Raya</p>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input type="date" id="holiday-custom-date" class="sm:col-span-4 px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white" />
+                <input type="text" id="holiday-custom-name" placeholder="Keterangan (mis. Hari Raya Nyepi / Galungan)" class="sm:col-span-6 px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white" />
+                <button type="button" onclick="addCustomHolidayDate()" class="sm:col-span-2 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition">
+                  + Tambah
+                </button>
+              </div>
+              <div id="holiday-custom-list" class="space-y-1.5 max-h-48 overflow-y-auto pr-1"></div>
+            </div>
+
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="resetHolidaySettingsDefault()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+                Reset Default
+              </button>
+              <button type="button" onclick="saveHolidaySettings()" class="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow transition">
+                Simpan Pengaturan Libur
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- Header Bagian Backup & Restore Database -->
         <div class="glass-card p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t-4 border-emerald-600">
           <div>
@@ -1591,10 +1638,15 @@
           halfAfternoonOut: "17:00",
           otStart: "17:30",
           otMinMins: 30
+        },
+        hariLibur: {
+          liburMinggu: true,
+          tanggalKhusus: []
         }
       },
       currentGPS: null,
       capturedPhoto: null,
+      capturedPhotoHasGPS: false,
       cameraStream: null,
       chartInstance: null,
       unsubscribers: [],
@@ -2079,10 +2131,134 @@
       setVal('wh-ot-start', wh.otStart || '17:30');
       setVal('wh-ot-min-mins', wh.otMinMins ?? 30);
 
+      const hl = state.config?.hariLibur || { liburMinggu: true, tanggalKhusus: [] };
+      const sunEl = document.getElementById('holiday-sunday-default');
+      if (sunEl) sunEl.checked = hl.liburMinggu !== false;
+      if (typeof renderCustomHolidayList === 'function') renderCustomHolidayList();
+
       if (typeof injectDynamicPngManifest === 'function') {
         injectDynamicPngManifest();
       }
     }
+
+    function getHolidayInfo(isoDate) {
+      if (!isoDate) return null;
+      const cleanDate = String(isoDate).split('T')[0];
+      const hl = state.config?.hariLibur || { liburMinggu: true, tanggalKhusus: [] };
+      const customMatch = (hl.tanggalKhusus || []).find(item => item.tanggal === cleanDate);
+      if (customMatch) {
+        return { isHoliday: true, label: customMatch.keterangan || 'Hari Libur Khusus' };
+      }
+      if (hl.liburMinggu !== false) {
+        const d = new Date(cleanDate + 'T00:00:00');
+        if (!isNaN(d.getTime()) && d.getDay() === 0) {
+          return { isHoliday: true, label: 'Libur Hari Minggu' };
+        }
+      }
+      return null;
+    }
+
+    window.toggleHolidaySettingsPanel = () => {
+      const panel = document.getElementById('holiday-settings-panel');
+      if (!panel) return;
+      const willShow = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !willShow);
+      const btn = document.getElementById('btn-toggle-holiday-panel');
+      if (btn) btn.textContent = willShow ? '✕ Tutup Pengaturan Libur' : '📅 Atur Hari Libur';
+      if (willShow) renderCustomHolidayList();
+    };
+
+    window.renderCustomHolidayList = () => {
+      const container = document.getElementById('holiday-custom-list');
+      if (!container) return;
+      const list = (state.config?.hariLibur?.tanggalKhusus || [])
+        .slice()
+        .sort((a, b) => String(a.tanggal || '').localeCompare(String(b.tanggal || '')));
+
+      if (!list.length) {
+        container.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-2">Belum ada tanggal libur khusus tambahan.</p>`;
+        return;
+      }
+
+      container.innerHTML = list.map(item => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs">
+          <div>
+            <strong class="text-slate-800">${formatDateID(item.tanggal)}</strong>
+            <span class="text-slate-500 ml-1.5">• ${item.keterangan || 'Hari Libur'}</span>
+          </div>
+          <button type="button" onclick="removeCustomHolidayDate('${item.tanggal}')" class="text-rose-600 hover:underline font-bold text-[11px]">Hapus</button>
+        </div>
+      `).join('');
+    };
+
+    window.addCustomHolidayDate = () => {
+      if (state.role !== 'superadmin') return;
+      const dateVal = document.getElementById('holiday-custom-date')?.value || '';
+      const nameVal = (document.getElementById('holiday-custom-name')?.value || '').trim();
+      if (!dateVal) return showToast("Pilih tanggal hari libur terlebih dahulu.", 'warning');
+
+      if (!state.config.hariLibur) state.config.hariLibur = { liburMinggu: true, tanggalKhusus: [] };
+      const existingList = (state.config.hariLibur.tanggalKhusus || []).filter(i => i.tanggal !== dateVal);
+      existingList.push({ tanggal: dateVal, keterangan: nameVal || 'Hari Libur Toko' });
+      state.config.hariLibur.tanggalKhusus = existingList;
+
+      document.getElementById('holiday-custom-date').value = '';
+      document.getElementById('holiday-custom-name').value = '';
+      renderCustomHolidayList();
+      showToast("Tanggal libur ditambahkan ke daftar. Klik 'Simpan Pengaturan Libur' untuk menyimpan.", 'info');
+    };
+
+    window.removeCustomHolidayDate = (tanggal) => {
+      if (state.role !== 'superadmin') return;
+      if (!state.config.hariLibur) return;
+      state.config.hariLibur.tanggalKhusus = (state.config.hariLibur.tanggalKhusus || []).filter(i => i.tanggal !== tanggal);
+      renderCustomHolidayList();
+    };
+
+    window.saveHolidaySettings = async () => {
+      if (state.role !== 'superadmin') return;
+      const liburMinggu = Boolean(document.getElementById('holiday-sunday-default')?.checked);
+      const tanggalKhusus = state.config?.hariLibur?.tanggalKhusus || [];
+      const hariLibur = { liburMinggu, tanggalKhusus };
+
+      setLoading(true, "Menyimpan Pengaturan Hari Libur...");
+      try {
+        const cfg = { ...state.config, hariLibur };
+        state.config = cfg;
+        if (IS_LOCAL_TEMP_MODE) {
+          const store = readTempStore();
+          store.config = cfg;
+          writeTempStore(store);
+        } else {
+          await setDoc(docAppConfig, cfg, { merge: true });
+          localStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(cfg));
+        }
+        renderAdminReports();
+        showToast("Pengaturan hari libur toko berhasil disimpan!", 'success');
+      } catch (err) {
+        showToast("Gagal menyimpan pengaturan hari libur: " + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    window.resetHolidaySettingsDefault = async () => {
+      if (state.role !== 'superadmin') return;
+      const hariLibur = { liburMinggu: true, tanggalKhusus: [] };
+      const cfg = { ...state.config, hariLibur };
+      state.config = cfg;
+      if (IS_LOCAL_TEMP_MODE) {
+        const store = readTempStore();
+        store.config = cfg;
+        writeTempStore(store);
+      } else {
+        await setDoc(docAppConfig, cfg, { merge: true });
+        localStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(cfg));
+      }
+      applyAppIdentityUI();
+      renderAdminReports();
+      showToast("Pengaturan hari libur dikembalikan ke default (Hari Minggu libur).", 'info');
+    };
 
     function readTempStore() {
       try {
@@ -2925,11 +3101,15 @@
       drawPhotoStamp(ctx, canvas.width, canvas.height);
 
       state.capturedPhoto = canvas.toDataURL('image/jpeg', 0.7);
+      state.capturedPhotoHasGPS = Boolean(state.currentGPS && typeof state.currentGPS.lat === 'number' && typeof state.currentGPS.lng === 'number');
       preview.src = state.capturedPhoto;
       video.classList.add('hidden');
       preview.classList.remove('hidden');
       document.getElementById('btn-capture-photo').classList.add('hidden');
       document.getElementById('btn-retake-photo').classList.remove('hidden');
+      if (!state.capturedPhotoHasGPS) {
+        showToast("Perhatian: Koordinat GPS belum terkunci saat foto diambil. Silakan klik 'Refresh GPS' lalu 'Foto Ulang' sebelum absen.", 'warning');
+      }
     };
 
     window.useSimulatedSelfie = () => {
@@ -2952,17 +3132,23 @@
       drawPhotoStamp(ctx, canvas.width, canvas.height);
 
       state.capturedPhoto = canvas.toDataURL('image/jpeg', 0.7);
+      state.capturedPhotoHasGPS = Boolean(state.currentGPS && typeof state.currentGPS.lat === 'number' && typeof state.currentGPS.lng === 'number');
       preview.src = state.capturedPhoto;
       video.classList.add('hidden');
       preview.classList.remove('hidden');
       document.getElementById('camera-placeholder').classList.add('hidden');
       document.getElementById('btn-capture-photo').classList.add('hidden');
       document.getElementById('btn-retake-photo').classList.remove('hidden');
-      showToast("Swafoto simulasi siap digunakan.", 'info');
+      if (!state.capturedPhotoHasGPS) {
+        showToast("Perhatian: Koordinat GPS belum terkunci saat foto diambil. Silakan kunci GPS lalu 'Foto Ulang'.", 'warning');
+      } else {
+        showToast("Swafoto simulasi siap digunakan.", 'info');
+      }
     };
 
     window.retakeSelfie = () => {
       state.capturedPhoto = null;
+      state.capturedPhotoHasGPS = false;
       document.getElementById('camera-preview').classList.add('hidden');
       document.getElementById('camera-video').classList.remove('hidden');
       document.getElementById('btn-capture-photo').classList.remove('hidden');
@@ -3077,6 +3263,9 @@
       }
       if (!state.capturedPhoto) {
         return showToast("Silakan ambil swafoto terlebih dahulu sebelum absen!", 'warning');
+      }
+      if (!state.capturedPhotoHasGPS) {
+        return showToast("Koordinat pada foto belum terkunci! Pastikan GPS sudah aktif & terkunci, lalu klik 'Foto Ulang' sebelum absen.", 'error');
       }
 
       const branch = state.currentGPS.branch || state.branches[0];
@@ -4595,9 +4784,14 @@
               tgl <= (l.tanggalSelesai || l.tanggal || '')
             );
 
+            const holidayInfo = getHolidayInfo(tgl);
             let virtualStatus = 'Belum Absen';
+            let virtualNote = '';
             if (leaveMatch) {
               virtualStatus = `Izin: ${leaveMatch.jenisIzin}`;
+            } else if (holidayInfo) {
+              virtualStatus = 'Libur';
+              virtualNote = holidayInfo.label;
             } else if (isPastCutoff) {
               virtualStatus = 'Alpha';
             }
@@ -4614,6 +4808,7 @@
               jamMasuk: '-',
               jamPulang: '-',
               statusMasuk: virtualStatus,
+              virtualNote,
               fotoMasuk: '',
               fotoPulang: ''
             });
@@ -4622,9 +4817,9 @@
       }
 
       const displayRows = [...rows, ...missingRows].sort((a, b) => {
-        const cmp = (b.tanggal || '').localeCompare(a.tanggal || '');
-        if (cmp !== 0) return cmp;
-        return (a.nama || '').localeCompare(b.nama || '');
+        const idCmp = String(a.userId || '').localeCompare(String(b.userId || ''), undefined, { numeric: true, sensitivity: 'base' });
+        if (idCmp !== 0) return idCmp;
+        return String(b.tanggal || '').localeCompare(String(a.tanggal || ''));
       });
 
       const meta = paginateItems(displayRows, 'reports', targetPage);
@@ -4647,6 +4842,8 @@
           const statusCls = isVirtual
             ? (a.statusMasuk === 'Alpha'
                 ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                : a.statusMasuk === 'Libur'
+                  ? 'bg-purple-100 text-purple-800 border border-purple-200'
                 : a.statusMasuk.startsWith('Izin:')
                   ? 'bg-blue-100 text-blue-800 border border-blue-200'
                   : 'bg-slate-200 text-slate-700')
@@ -4656,6 +4853,8 @@
           const ketHtml = isVirtual
             ? (a.statusMasuk === 'Alpha'
                 ? `<span class="inline-block px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">Tidak Hadir (0 Hari Kerja)</span>`
+                : a.statusMasuk === 'Libur'
+                  ? `<span class="inline-block px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">${a.virtualNote || 'Hari Libur Toko'}</span>`
                 : a.statusMasuk.startsWith('Izin:')
                   ? `<span class="inline-block px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">Ada Pengajuan Izin</span>`
                   : `<span class="text-[11px] font-semibold text-slate-500">Menunggu Absen</span>`)
@@ -6358,7 +6557,11 @@
           (a.divisi || '').toLowerCase().includes(searchKw) ||
           (a.cabangNama || '').toLowerCase().includes(searchKw);
         return matchDate && matchBranch && matchEmp && matchSearch;
-      }).sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+      }).sort((a, b) => {
+        const idCmp = String(a.userId || '').localeCompare(String(b.userId || ''), undefined, { numeric: true, sensitivity: 'base' });
+        if (idCmp !== 0) return idCmp;
+        return String(b.tanggal || '').localeCompare(String(a.tanggal || ''));
+      });
 
       if (!rows.length) {
         return showToast("Tidak ada data absensi untuk diekspor ke PDF pada filter ini.", 'warning');
