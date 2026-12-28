@@ -2666,6 +2666,16 @@
         const active = btn.dataset.target === viewId;
         btn.className = `nav-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition ${active ? 'tab-active' : 'text-slate-600 hover:bg-slate-100'}`;
       });
+
+      if (viewId === 'view-adm-reports') {
+        populateReportEmployeeSelect();
+        renderAdminReports();
+        renderMidLeaveDetailReport();
+      } else if (viewId === 'view-adm-approvals') {
+        renderAdminApprovals();
+      } else if (viewId === 'view-adm-overview') {
+        renderAdminOverview();
+      }
     };
 
     window.previewImage = (src) => {
@@ -2719,7 +2729,7 @@
           await ensureTempDatabaseSeeded();
           const store = readTempStore();
           if (store?.config) {
-            state.config = store.config;
+            state.config = { ...state.config, ...store.config };
             applyAppIdentityUI();
           }
           const savedTempSession = localStorage.getItem(TEMP_SESSION_KEY);
@@ -2749,6 +2759,7 @@
           return;
         }
 
+        // Mode Firebase Aktif: Muat identitas aplikasi dari cache lokal dulu
         try {
           const cachedCfg = localStorage.getItem(CONFIG_CACHE_KEY);
           if (cachedCfg) {
@@ -2812,6 +2823,7 @@
 
     bootstrapApp();
 
+    // Login Karyawan (ID + PIN)
     document.getElementById('form-login-employee').addEventListener('submit', async (e) => {
       e.preventDefault();
       const userId = document.getElementById('emp-login-id').value.trim().toUpperCase();
@@ -2856,6 +2868,7 @@
       }
     });
 
+    // Login Admin Cabang (User ID + PIN)
     document.getElementById('form-login-branch-admin').addEventListener('submit', async (e) => {
       e.preventDefault();
       const adminId = document.getElementById('badm-login-id').value.trim().toUpperCase();
@@ -2892,6 +2905,7 @@
       }
     });
 
+    // Login Super Admin (Email + Password)
     document.getElementById('form-login-admin').addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = document.getElementById('adm-login-email').value.trim().toLowerCase();
@@ -2937,6 +2951,7 @@
       showLoginScreen();
     };
 
+    // ==================== INISIALISASI SESI KARYAWAN ====================
     function updateEmployeeBranchHeaderUI() {
       const u = state.currentUser;
       const primary = state.branches.find(b => b.branchId === u?.cabangId) || state.branches[0];
@@ -3089,8 +3104,20 @@
       const preview = document.getElementById('camera-preview');
       if (!video.srcObject) return showToast("Kamera belum aktif. Klik 'Foto Simulasi' jika perangkat tanpa kamera.", 'warning');
 
-      canvas.width = 480;
-      canvas.height = 360;
+      // Gunakan rasio asli dari kamera agar foto tidak melebar/gepeng (portrait maupun landscape)
+      const vw = video.videoWidth || 480;
+      const vh = video.videoHeight || 360;
+      const maxDim = 640;
+      let targetW = vw;
+      let targetH = vh;
+      if (targetW > maxDim || targetH > maxDim) {
+        const scale = Math.min(maxDim / targetW, maxDim / targetH);
+        targetW = Math.round(targetW * scale);
+        targetH = Math.round(targetH * scale);
+      }
+
+      canvas.width = targetW;
+      canvas.height = targetH;
       const ctx = canvas.getContext('2d');
       ctx.save();
       ctx.translate(canvas.width, 0);
