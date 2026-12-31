@@ -454,7 +454,7 @@
         </div>
 
         <div class="overflow-x-auto -mx-2 px-2 sm:mx-0 sm:px-0">
-          <table class="w-full min-w-[660px] text-left border-collapse text-[11px] sm:text-xs">
+          <table class="w-full min-w-[720px] text-left border-collapse text-[11px] sm:text-xs">
             <thead>
               <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
                 <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap">Tanggal</th>
@@ -463,6 +463,7 @@
                 <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Pulang</th>
                 <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Status</th>
                 <th class="px-2.5 py-2.5 sm:p-3 font-bold min-w-[140px] whitespace-nowrap">Keterangan Waktu</th>
+                <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Swafoto</th>
                 <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Jarak GPS</th>
               </tr>
             </thead>
@@ -646,7 +647,7 @@
                   <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Pulang</th>
                   <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center">Status</th>
                   <th class="px-2.5 py-2.5 sm:p-3 font-bold min-w-[140px] whitespace-nowrap">Keterangan Waktu</th>
-                  <th class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center no-print">Swafoto</th>
+                  <th id="th-swafoto-att" class="px-2.5 py-2.5 sm:p-3 font-bold whitespace-nowrap text-center no-print">Swafoto</th>
                   <th class="px-2.5 py-2.5 sm:p-3 font-bold text-right whitespace-nowrap no-print">Aksi</th>
                 </tr>
               </thead>
@@ -3922,7 +3923,7 @@
       setTxt('emp-recap-total-dur', totalMins > 0 ? formatMinutesReadable(totalMins) : '0 Menit');
 
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">Tidak ada data absensi pada bulan ini.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">Tidak ada data absensi pada bulan ini.</td></tr>`;
         return;
       }
 
@@ -3940,6 +3941,13 @@
           <td class="px-2.5 py-2.5 sm:p-3 font-bold text-blue-700 text-center whitespace-nowrap">${formatTime24(a.jamPulang)}</td>
           <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${statusCls}">${statusLabel}</span></td>
           <td class="px-2.5 py-2.5 sm:p-3 whitespace-nowrap">${getAttendanceDeviationBadgeHtml(a)}</td>
+          <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap">
+            <div class="inline-flex items-center gap-1.5">
+              ${a.fotoMasuk ? `<button type="button" onclick="previewImage('${a.fotoMasuk}')" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold hover:bg-blue-100">Masuk</button>` : ''}
+              ${a.fotoPulang ? `<button type="button" onclick="previewImage('${a.fotoPulang}')" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold hover:bg-emerald-100">Pulang</button>` : ''}
+              ${(!a.fotoMasuk && !a.fotoPulang) ? `<span class="text-slate-400 text-[10px]">-</span>` : ''}
+            </div>
+          </td>
           <td class="px-2.5 py-2.5 sm:p-3 text-slate-500 text-center whitespace-nowrap">${a.jarakMeter}m</td>
         </tr>
       `;
@@ -4871,9 +4879,11 @@
       const isSuper = state.role === 'superadmin';
       const thCheckAll = document.getElementById('th-check-all-att');
       if (thCheckAll) thCheckAll.classList.toggle('hidden', !isSuper);
+      const thSwafoto = document.getElementById('th-swafoto-att');
+      if (thSwafoto) thSwafoto.classList.toggle('hidden', !isSuper);
 
       if (!meta.pagedItems.length) {
-        tbody.innerHTML = `<tr><td colspan="${isSuper ? 10 : 9}" class="p-6 text-center text-slate-400">Tidak ada data absensi pada rentang filter ini.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${isSuper ? 10 : 8}" class="p-6 text-center text-slate-400">Tidak ada data absensi pada rentang filter ini.</td></tr>`;
       } else {
         tbody.innerHTML = meta.pagedItems.map(a => {
           const isVirtual = Boolean(a.isVirtual);
@@ -4923,13 +4933,14 @@
                 <span class="px-2 py-0.5 rounded text-[10px] font-bold ${statusCls}">${statusLabel}</span>
               </td>
               <td class="px-2.5 py-2.5 sm:p-3 whitespace-nowrap">${ketHtml}</td>
+              ${isSuper ? `
               <td class="px-2.5 py-2.5 sm:p-3 text-center whitespace-nowrap no-print">
                 <div class="inline-flex items-center gap-1.5">
                   ${a.fotoMasuk ? `<button type="button" onclick="previewImage('${a.fotoMasuk}')" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold hover:bg-blue-100">Masuk</button>` : ''}
                   ${a.fotoPulang ? `<button type="button" onclick="previewImage('${a.fotoPulang}')" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold hover:bg-emerald-100">Pulang</button>` : ''}
                   ${(!a.fotoMasuk && !a.fotoPulang) ? `<span class="text-slate-400 text-[10px]">-</span>` : ''}
                 </div>
-              </td>
+              </td>` : ''}
               <td class="px-2.5 py-2.5 sm:p-3 text-right whitespace-nowrap no-print">
                 ${(isSuper && !isVirtual) ? `
                   <div class="inline-flex items-center gap-1">
@@ -6959,6 +6970,45 @@
           styles: { fontSize: 8.5, cellPadding: 2.5, halign: 'center', fontStyle: 'bold' },
           headStyles: { fillColor: [29, 78, 216], textColor: 255, fontStyle: 'bold' }
         });
+
+        // Catatan Pelanggaran & Sanksi Karyawan sesuai periode filter
+        const empViolations = (state.violations || []).filter(v => {
+          if (v.userId !== emp.userId) return false;
+          const vDate = String(v.tanggal || '').split('T')[0];
+          const matchStart = !start || vDate >= start;
+          const matchEnd = !end || vDate <= end;
+          return matchStart && matchEnd;
+        }).sort((a, b) => String(a.tanggal || '').localeCompare(String(b.tanggal || '')));
+
+        if (empViolations.length > 0) {
+          let vioY = (docPdf.lastAutoTable?.finalY || summaryY) + 8;
+          if (vioY > 175) {
+            docPdf.addPage();
+            vioY = 15;
+          }
+          docPdf.setFontSize(9.5);
+          docPdf.setFont(undefined, 'bold');
+          docPdf.setTextColor(159, 18, 57);
+          docPdf.text(`Catatan Pelanggaran & Sanksi (${empViolations.length})`, 14, vioY);
+          docPdf.setTextColor(0, 0, 0);
+
+          const vioBody = empViolations.map(v => [
+            `${formatDateID(v.tanggal)} ${formatTime24(v.waktu)}`,
+            v.kategori || '-',
+            v.namaPelanggaran || '-',
+            v.sanksi || '-'
+          ]);
+
+          docPdf.autoTable({
+            startY: vioY + 3,
+            head: [['Tanggal & Waktu', 'Kategori', 'Pelanggaran', 'Sanksi']],
+            body: vioBody,
+            theme: 'grid',
+            styles: { fontSize: 8, cellPadding: 2.2 },
+            headStyles: { fillColor: [190, 18, 60], textColor: 255, fontStyle: 'bold' },
+            alternateRowStyles: { fillColor: [255, 241, 242] }
+          });
+        }
       });
 
       docPdf.save(`Laporan_Absensi_Per_Karyawan_${start || getTodayStr()}_${end || getTodayStr()}.pdf`);
