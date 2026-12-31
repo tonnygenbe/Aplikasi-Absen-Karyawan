@@ -1052,6 +1052,31 @@
         <div id="emp-violation-list" class="space-y-3"></div>
       </div>
 
+      <!-- ==================== VIEW: EMPLOYEE - GANTI PIN KEAMANAN ==================== -->
+      <div id="view-emp-pin" class="app-view hidden max-w-md mx-auto glass-card rounded-2xl p-6 space-y-5 border-t-4 border-blue-600">
+        <div>
+          <h3 class="font-bold text-base text-slate-900">Ganti PIN Keamanan</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Ubah PIN login akun karyawan Anda (4–6 digit angka). Jika lupa PIN lama, silakan hubungi <strong>Super Admin</strong> untuk reset PIN.</p>
+        </div>
+        <form id="form-emp-change-pin" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Lama</label>
+            <input type="password" id="emp-old-pin" required inputmode="numeric" maxlength="6" placeholder="Masukkan PIN saat ini" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Baru (4–6 Digit Angka)</label>
+            <input type="password" id="emp-new-pin" required inputmode="numeric" minlength="4" maxlength="6" placeholder="Contoh: 654321" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Konfirmasi PIN Baru</label>
+            <input type="password" id="emp-confirm-pin" required inputmode="numeric" minlength="4" maxlength="6" placeholder="Ulangi PIN baru" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl shadow transition">
+            Simpan PIN Baru
+          </button>
+        </form>
+      </div>
+
       <!-- ==================== VIEW: ADMIN & SUPER ADMIN - PELANGGARAN & SANKSI ==================== -->
       <div id="view-adm-violations" class="app-view hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div id="superadmin-violation-form-card" class="glass-card p-5 rounded-2xl space-y-4 h-fit border-t-4 border-rose-600">
@@ -1536,6 +1561,18 @@
             <label class="block text-[11px] font-bold text-slate-700 mb-1">Jam Pulang (24J)</label>
             <input type="time" id="edit-att-out" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
             <p class="text-[10px] text-slate-400 mt-0.5">*Kosongkan jika belum pulang</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 p-3 bg-blue-50/70 rounded-xl border border-blue-200">
+          <div>
+            <label class="block text-[11px] font-bold text-blue-900 mb-1">Ganti Foto Masuk</label>
+            <input type="file" id="edit-att-foto-masuk" accept="image/*" class="w-full text-[10px] text-slate-600 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" />
+            <p class="text-[10px] text-slate-500 mt-0.5">*Opsional</p>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-blue-900 mb-1">Ganti Foto Pulang</label>
+            <input type="file" id="edit-att-foto-pulang" accept="image/*" class="w-full text-[10px] text-slate-600 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 cursor-pointer" />
+            <p class="text-[10px] text-slate-500 mt-0.5">*Opsional</p>
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -2991,7 +3028,8 @@
         { id: 'view-emp-midleave', label: 'Izin Keluar Jam Kerja' },
         { id: 'view-emp-leave', label: 'Izin & Cuti' },
         { id: 'view-emp-history', label: 'Riwayat Absen' },
-        { id: 'view-emp-violations', label: 'Catatan Pelanggaran' }
+        { id: 'view-emp-violations', label: 'Catatan Pelanggaran' },
+        { id: 'view-emp-pin', label: 'Ganti PIN' }
       ]);
       switchView('view-emp-home');
 
@@ -3004,55 +3042,93 @@
 
       document.getElementById('leave-date-start')?.addEventListener('change', (e) => {
         const endEl = document.getElementById('leave-date-end');
-        if (endEl) {
-          endEl.min = e.target.value || getTodayStr();
-          if (endEl.value < endEl.min) endEl.value = endEl.min;
+        if (endEl && e.target.value) {
+          endEl.min = e.target.value;
+          if (!endEl.value || endEl.value < e.target.value) endEl.value = e.target.value;
         }
       });
 
       if (IS_LOCAL_TEMP_MODE) {
         syncStateFromTempStore();
-        updateEmployeeBranchHeaderUI();
-        startCamera();
-        refreshEmployeeGPS();
-        return;
+      } else {
+        const allowedIds = getAllowedBranchIds(u);
+        const unsubBranches = onSnapshot(colBranches, (snap) => {
+          const allBranches = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          state.branches = allBranches.filter(b => allowedIds.includes(b.branchId));
+          updateEmployeeBranchHeaderUI();
+          refreshEmployeeGPS();
+        });
+        const unsubAtt = onSnapshot(query(colAttendance, where("userId", "==", u.userId)), (snap) => {
+          state.attendance = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          updateTodayAttendanceUI();
+          renderEmployeeHistory();
+        });
+        const unsubLeaves = onSnapshot(query(colLeaves, where("userId", "==", u.userId)), (snap) => {
+          state.leaves = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+          renderEmployeeLeaves();
+          checkActiveMidShiftLeave();
+          renderEmployeeHistory();
+        });
+        const unsubVio = onSnapshot(query(colViolations, where("userId", "==", u.userId)), (snap) => {
+          state.violations = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+          renderEmployeeViolations();
+        });
+        state.unsubscribers.push(unsubBranches, unsubAtt, unsubLeaves, unsubVio);
       }
 
-      const allowedBranchIds = getAllowedBranchIds(u);
-      if (allowedBranchIds.length > 0) {
-        const branchDocs = await Promise.all(
-          allowedBranchIds.map(bid => getDoc(doc(colBranches, bid)))
-        );
-        state.branches = branchDocs.filter(s => s.exists()).map(s => s.data());
-        updateEmployeeBranchHeaderUI();
-      }
-
-      const qEmpAtt = query(colAttendance, where("userId", "==", u.userId), limit(31));
-      const unsubAtt = onSnapshot(qEmpAtt, (snap) => {
-        state.attendance = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        updateTodayAttendanceUI();
-        renderEmployeeHistory();
-      });
-
-      const qEmpLeave = query(colLeaves, where("userId", "==", u.userId), limit(20));
-      const unsubLeave = onSnapshot(qEmpLeave, (snap) => {
-        state.leaves = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-        renderEmployeeLeaves();
-        checkActiveMidShiftLeave();
-      });
-
-      const qEmpVio = query(colViolations, where("userId", "==", u.userId), limit(15));
-      const unsubViolations = onSnapshot(qEmpVio, (snap) => {
-        state.violations = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-        renderEmployeeViolations();
-      });
-
-      state.unsubscribers.push(unsubAtt, unsubLeave, unsubViolations);
       startCamera();
       refreshEmployeeGPS();
     }
+
+    document.getElementById('form-emp-change-pin')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (state.role !== 'employee' || !state.currentUser) return;
+
+      const oldPin = document.getElementById('emp-old-pin').value.trim();
+      const newPin = document.getElementById('emp-new-pin').value.trim();
+      const confirmPin = document.getElementById('emp-confirm-pin').value.trim();
+
+      if (!/^\d{4,6}$/.test(newPin)) {
+        return showToast("PIN baru harus berupa 4–6 digit angka.", 'warning');
+      }
+      if (newPin !== confirmPin) {
+        return showToast("Konfirmasi PIN baru tidak cocok.", 'warning');
+      }
+      if (oldPin === newPin) {
+        return showToast("PIN baru tidak boleh sama dengan PIN lama.", 'warning');
+      }
+
+      setLoading(true, "Memverifikasi & Menyimpan PIN Baru...");
+      try {
+        const oldHash = await hashPin(oldPin);
+        const newHash = await hashPin(newPin);
+        const userId = state.currentUser.userId;
+
+        if (IS_LOCAL_TEMP_MODE) {
+          const store = readTempStore();
+          const idx = (store.users || []).findIndex(u => u.userId === userId);
+          if (idx === -1) throw new Error("Data akun karyawan tidak ditemukan.");
+          if (store.users[idx].pinHash !== oldHash) throw new Error("PIN lama yang Anda masukkan salah.");
+          store.users[idx].pinHash = newHash;
+          writeTempStore(store);
+          state.currentUser = { ...state.currentUser, pinHash: newHash };
+          syncStateFromTempStore();
+        } else {
+          const userSnap = await getDoc(doc(colUsers, userId));
+          if (!userSnap.exists()) throw new Error("Data akun karyawan tidak ditemukan.");
+          if (userSnap.data().pinHash !== oldHash) throw new Error("PIN lama yang Anda masukkan salah.");
+          await updateDoc(doc(colUsers, userId), { pinHash: newHash });
+          state.currentUser = { ...state.currentUser, pinHash: newHash };
+        }
+
+        e.target.reset();
+        showToast("PIN keamanan Anda berhasil diperbarui!", 'success');
+      } catch (err) {
+        showToast(err.message || "Gagal mengganti PIN.", 'error');
+      } finally {
+        setLoading(false);
+      }
+    });
 
     function drawPhotoStamp(ctx, width, height) {
       const u = state.currentUser || {};
@@ -5185,6 +5261,10 @@
       document.getElementById('edit-att-status').value = item.statusMasuk || 'Tepat Waktu';
       document.getElementById('edit-att-in').value = item.jamMasuk && item.jamMasuk !== '-' ? formatTime24(item.jamMasuk) : '';
       document.getElementById('edit-att-out').value = item.jamPulang && item.jamPulang !== '-' ? formatTime24(item.jamPulang) : '';
+      const fInEl = document.getElementById('edit-att-foto-masuk');
+      const fOutEl = document.getElementById('edit-att-foto-pulang');
+      if (fInEl) fInEl.value = '';
+      if (fOutEl) fOutEl.value = '';
 
       document.getElementById('edit-attendance-modal').classList.remove('hidden');
     };
@@ -5204,10 +5284,18 @@
       const jamMasuk = formatTime24(document.getElementById('edit-att-in').value);
       const rawOut = document.getElementById('edit-att-out').value.trim();
       const jamPulang = rawOut ? formatTime24(rawOut) : '-';
+      const fotoMasukFile = document.getElementById('edit-att-foto-masuk')?.files?.[0] || null;
+      const fotoPulangFile = document.getElementById('edit-att-foto-pulang')?.files?.[0] || null;
 
       setLoading(true, "Menyimpan Perubahan Kehadiran...");
       try {
         const updates = { statusMasuk, jamMasuk, jamPulang };
+        if (fotoMasukFile) {
+          updates.fotoMasuk = await fileToCompressedDataURL(fotoMasukFile);
+        }
+        if (fotoPulangFile) {
+          updates.fotoPulang = await fileToCompressedDataURL(fotoPulangFile);
+        }
 
         if (IS_LOCAL_TEMP_MODE) {
           const store = readTempStore();
