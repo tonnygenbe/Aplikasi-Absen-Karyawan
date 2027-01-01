@@ -21,6 +21,8 @@
   <!-- Leaflet.js untuk Peta Interaktif Pilih Titik Lokasi Cabang -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- face-api.js untuk Pengenalan Wajah (Face Recognition) -->
+  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <style>
@@ -3377,8 +3379,63 @@
       const nowTime = getNowTimeStr();
       const docId = `${u.userId}_${today}`;
 
+      // Validasi Pengenalan Wajah (Face Recognition) sebelum menyimpan absensi
+      let newFaceDescriptor = null;
+      if (!IS_LOCAL_TEMP_MODE || typeof faceapi !== 'undefined') {
+        try {
+          setLoading(true, "Memuat Model Pengenalan Wajah...");
+          const loaded = await ensureFaceModelsLoaded();
+          if (loaded) {
+            setLoading(true, "Memverifikasi Kecocokan Wajah...");
+            const imgEl = await loadImageElement(state.capturedPhoto);
+            const detection = await faceapi
+              .detectSingleFace(imgEl, new faceapi.TinyFaceDetectorOptions())
+              .withFaceLandmarks()
+              .withFaceDescriptor();
+
+            if (!detection) {
+              setLoading(false);
+              return showToast("Wajah tidak terdeteksi pada swafoto! Pastikan wajah terlihat jelas dengan pencahayaan cukup lalu Foto Ulang.", 'error');
+            }
+
+            const currentDescriptor = Array.from(detection.descriptor);
+            const savedDescriptor = Array.isArray(u.faceDescriptor) && u.faceDescriptor.length === 128
+              ? u.faceDescriptor
+              : null;
+
+            if (!savedDescriptor) {
+              // Pendaftaran wajah awal otomatis oleh karyawan saat pertama kali absen
+              newFaceDescriptor = currentDescriptor;
+              showToast("Wajah Anda berhasil didaftarkan sebagai referensi untuk absensi berikutnya.", 'info');
+            } else {
+              const dist = faceapi.euclideanDistance(savedDescriptor, currentDescriptor);
+              if (dist > 0.50) {
+                setLoading(false);
+                return showToast(`Wajah tidak sesuai dengan akun ${u.nama}! Absensi ditolak (Skor ketidakcocokan: ${dist.toFixed(2)}).`, 'error');
+              }
+            }
+          }
+        } catch (faceErr) {
+          console.warn("Face recognition error:", faceErr);
+        }
+      }
+
       setLoading(true, type === 'IN' ? "Menyimpan Absen Masuk..." : "Menyimpan Absen Pulang...");
       try {
+        if (newFaceDescriptor) {
+          if (IS_LOCAL_TEMP_MODE) {
+            const store = readTempStore();
+            const uIdx = (store.users || []).findIndex(x => x.userId === u.userId);
+            if (uIdx !== -1) {
+              store.users[uIdx].faceDescriptor = newFaceDescriptor;
+              writeTempStore(store);
+            }
+          } else {
+            await updateDoc(doc(colUsers, u.userId), { faceDescriptor: newFaceDescriptor });
+          }
+          state.currentUser.faceDescriptor = newFaceDescriptor;
+        }
+
         if (type === 'IN') {
           const isLate = isLateComparedToSchedule(nowTime, branch.jamMasuk);
           const payload = {
@@ -3434,274 +3491,55 @@
       }
     };
 
-    window.updateMidLeaveEstimatePreview = () => {
-      const tOut = document.getElementById('midleave-time-out')?.value || '';
-      const tBack = document.getElementById('midleave-time-back')?.value || '';
-      const el = document.getElementById('midleave-duration-preview');
-      if (!el) return;
-      const dur = calcTimeDuration(tOut, tBack);
-      el.textContent = dur !== '-' ? `Estimasi Durasi Izin: ${dur}` : 'Estimasi Durasi Izin: -';
-    };
+    // ==================== PENGENALAN WAJAH (FACE-API.JS) ====================
+    let faceModelsReady = false;
+    const FACE_MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model';
 
-    function fileToCompressedDataURL(file) {
-      return new Promise((resolve) => {
-        if (!file) return resolve('');
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement('canvas');
-            const scale = Math.min(1, 700 / img.width);
-            canvas.width = img.width * scale;
-            canvas.height = img.height * scale;
-            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-            resolve(canvas.toDataURL('image/jpeg', 0.65));
-          };
-          img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
+    async function ensureFaceModelsLoaded() {
+      if (faceModelsReady) return true;
+      if (typeof faceapi === 'undefined') return false;
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODEL_URL),
+        faceapi.nets.faceLandmark68Net.loadFromUri(FACE_MODEL_URL),
+        faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODEL_URL)
+      ]);
+      faceModelsReady = true;
+      return true;
+    }
+
+    function loadImageElement(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = dataUrl;
       });
     }
 
-    document.getElementById('form-submit-midleave').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const u = state.currentUser;
-      const branch = state.branches.find(b => b.branchId === u.cabangId) || state.branches[0];
-      const tgl = document.getElementById('midleave-date').value;
-      const jamKeluar = formatTime24(document.getElementById('midleave-time-out').value);
-      const estKembali = formatTime24(document.getElementById('midleave-time-back').value);
-      const alasan = document.getElementById('midleave-reason').value.trim();
-      const file = document.getElementById('midleave-photo-file').files[0];
+    window.resetEmployeeFaceData = async (userId) => {
+      if (state.role !== 'superadmin') return;
+      const u = state.users.find(x => x.userId === userId);
+      const ok = await showConfirmModal(`Reset data wajah untuk "${u ? u.nama : userId}"? Karyawan akan mendaftarkan ulang wajahnya saat absen berikutnya.`);
+      if (!ok) return;
 
-      const divName = (u.divisi || '').trim();
-      const quotaDivs = ['tenaga angkat', 'sopir', 'admin'];
-      const isQuotaDiv = quotaDivs.some(d => divName.toLowerCase().includes(d));
-      if (isQuotaDiv) {
-        const sameDayCount = state.leaves.filter(l =>
-          l.tanggal === tgl &&
-          (l.statusApproval === 'Pending' || l.statusApproval === 'Disetujui') &&
-          (l.divisi || '').toLowerCase() === divName.toLowerCase()
-        ).length;
-        if (sameDayCount >= 2) {
-          const proceed = await showConfirmModal(
-            `Quota ijin untuk divisi ${divName} sudah penuh, sanksi akan diberlakukan. Tetap lanjutkan?`
-          );
-          if (!proceed) return;
-        }
-      }
-
-      setLoading(true, "Mengirim Pengajuan Izin Jam Kerja...");
+      setLoading(true, "Mereset Data Wajah Karyawan...");
       try {
-        const lampiranFoto = await fileToCompressedDataURL(file);
-        const payload = {
-          userId: u.userId,
-          nama: u.nama,
-          divisi: divName || '-',
-          cabangId: u.cabangId,
-          cabangNama: branch ? branch.namaCabang : (u.cabangNama || '-'),
-          jenisIzin: 'Izin Jam Kerja',
-          tanggal: tgl,
-          tanggalSelesai: tgl,
-          jamKeluar,
-          estimasiKembali: estKembali,
-          jamAktualKembali: '-',
-          alasan,
-          lampiranFoto,
-          statusApproval: 'Pending',
-          approvedBy: '-',
-          diajukanPada: `${formatDateID(getTodayStr())} ${getNowTimeStr()}`,
-          timestamp: Date.now()
-        };
-
         if (IS_LOCAL_TEMP_MODE) {
           const store = readTempStore();
-          store.leaves.unshift({ id: `LEAVE_${Date.now()}`, ...payload });
-          writeTempStore(store);
-          syncStateFromTempStore();
-        } else {
-          await addDoc(colLeaves, payload);
-        }
-
-        e.target.reset();
-        document.getElementById('midleave-date').value = getTodayStr();
-        updateMidLeaveEstimatePreview();
-        showToast("Pengajuan izin keluar jam kerja berhasil dikirim!", 'success');
-      } catch (err) {
-        showToast("Gagal mengirim izin jam kerja: " + err.message, 'error');
-      } finally {
-        setLoading(false);
-      }
-    });
-
-    document.getElementById('form-submit-leave').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const u = state.currentUser;
-      const branch = state.branches.find(b => b.branchId === u.cabangId) || state.branches[0];
-      const jenisIzin = document.getElementById('leave-type').value;
-      const tglStart = document.getElementById('leave-date-start').value;
-      const tglEnd = document.getElementById('leave-date-end').value;
-      const alasan = document.getElementById('leave-reason').value.trim();
-      const file = document.getElementById('leave-photo-file').files[0];
-
-      const minDate = getTodayStr();
-      const maxDate = getMaxLeaveDateStr();
-      if (!tglStart || tglStart < minDate || tglStart > maxDate) {
-        return showToast(`Tanggal mulai izin/cuti harus antara ${formatDateID(minDate)} s/d ${formatDateID(maxDate)} (maksimal 2 bulan sebelum hari H).`, 'warning');
-      }
-      if (tglEnd && (tglEnd < tglStart || tglEnd > maxDate)) {
-        return showToast(`Tanggal selesai izin/cuti tidak boleh melebihi ${formatDateID(maxDate)} atau sebelum tanggal mulai.`, 'warning');
-      }
-
-      const divName = (u.divisi || '').trim();
-      const quotaDivs = ['tenaga angkat', 'sopir', 'admin'];
-      const isQuotaDiv = quotaDivs.some(d => divName.toLowerCase().includes(d));
-      if (isQuotaDiv) {
-        const sameDayCount = state.leaves.filter(l =>
-          l.tanggal === tglStart &&
-          (l.statusApproval === 'Pending' || l.statusApproval === 'Disetujui') &&
-          (l.divisi || '').toLowerCase() === divName.toLowerCase()
-        ).length;
-        if (sameDayCount >= 2) {
-          const proceed = await showConfirmModal(
-            `Quota ijin untuk divisi ${divName} sudah penuh, sanksi akan diberlakukan. Tetap lanjutkan?`
-          );
-          if (!proceed) return;
-        }
-      }
-
-      setLoading(true, "Mengirim Pengajuan Izin / Cuti...");
-      try {
-        const lampiranFoto = await fileToCompressedDataURL(file);
-        const payload = {
-          userId: u.userId,
-          nama: u.nama,
-          divisi: divName || '-',
-          cabangId: u.cabangId,
-          cabangNama: branch ? branch.namaCabang : (u.cabangNama || '-'),
-          jenisIzin,
-          tanggal: tglStart,
-          tanggalSelesai: tglEnd || tglStart,
-          jamKeluar: '-',
-          estimasiKembali: '-',
-          jamAktualKembali: '-',
-          alasan,
-          lampiranFoto,
-          statusApproval: 'Pending',
-          approvedBy: '-',
-          diajukanPada: `${formatDateID(getTodayStr())} ${getNowTimeStr()}`,
-          timestamp: Date.now()
-        };
-
-        if (IS_LOCAL_TEMP_MODE) {
-          const store = readTempStore();
-          store.leaves.unshift({ id: `LEAVE_${Date.now()}`, ...payload });
-          writeTempStore(store);
-          syncStateFromTempStore();
-        } else {
-          await addDoc(colLeaves, payload);
-        }
-
-        e.target.reset();
-        document.getElementById('leave-date-start').value = getTodayStr();
-        document.getElementById('leave-date-end').value = getTodayStr();
-        applyLeaveDateBounds();
-        showToast(`Pengajuan ${jenisIzin} berhasil dikirim!`, 'success');
-      } catch (err) {
-        showToast("Gagal mengirim pengajuan: " + err.message, 'error');
-      } finally {
-        setLoading(false);
-      }
-    });
-
-    function checkActiveMidShiftLeave() {
-      const today = getTodayStr();
-      const active = state.leaves.find(l =>
-        l.jenisIzin === 'Izin Jam Kerja' &&
-        l.tanggal === today &&
-        l.statusApproval === 'Disetujui' &&
-        (!l.jamAktualKembali || l.jamAktualKembali === '-')
-      );
-      const banner = document.getElementById('emp-active-midleave-banner');
-      if (active) {
-        const estDur = calcTimeDuration(active.jamKeluar, active.estimasiKembali);
-        banner.classList.remove('hidden');
-        document.getElementById('emp-midleave-detail').textContent =
-          `Keluar pukul ${formatTime24(active.jamKeluar)} (Est. kembali ${formatTime24(active.estimasiKembali)} • Durasi ${estDur}) - "${active.alasan}"`;
-        banner.dataset.leaveId = active.id;
-      } else {
-        banner.classList.add('hidden');
-      }
-    }
-
-    window.laporKembaliKerja = async () => {
-      const leaveId = document.getElementById('emp-active-midleave-banner').dataset.leaveId;
-      if (!leaveId) return;
-
-      if (!state.branches || !state.branches.length) {
-        return showToast("Data cabang penempatan belum tersedia.", 'error');
-      }
-
-      setLoading(true, "Memvalidasi Lokasi GPS Cabang...");
-      let gpsCheck = null;
-      try {
-        if (IS_LOCAL_TEMP_MODE && state.currentGPS && state.currentGPS.isValid) {
-          gpsCheck = state.currentGPS;
-        } else {
-          if (!navigator.geolocation) {
-            throw new Error("Perangkat/Browser tidak mendukung GPS Geolocation.");
-          }
-          const pos = await new Promise((resolve, reject) => {
-            navigator.geolocation.getCurrentPosition(resolve, reject, {
-              enableHighAccuracy: true,
-              timeout: 10000,
-              maximumAge: 0
-            });
-          });
-          const { latitude, longitude } = pos.coords;
-          const evaluated = state.branches.map(b => {
-            const dist = Math.round(calculateHaversine(latitude, longitude, Number(b.latitude), Number(b.longitude)));
-            return { branch: b, distance: dist, isValid: dist <= Number(b.radiusMeter) };
-          }).sort((a, b) => a.distance - b.distance);
-
-          const best = evaluated.find(e => e.isValid) || evaluated[0];
-          gpsCheck = {
-            lat: latitude,
-            lng: longitude,
-            distance: best.distance,
-            isValid: best.isValid,
-            branch: best.branch
-          };
-          state.currentGPS = gpsCheck;
-        }
-
-        if (!gpsCheck || !gpsCheck.isValid) {
-          const branchName = gpsCheck?.branch?.namaCabang || 'cabang penempatan';
-          const distText = gpsCheck ? ` (${gpsCheck.distance}m dari ${branchName}, maks ${gpsCheck.branch.radiusMeter}m)` : '';
-          throw new Error(`Anda masih di luar radius lokasi penempatan${distText}! Silakan kembali ke area kantor terlebih dahulu.`);
-        }
-
-        const nowTime = getNowTimeStr();
-        setLoading(true, "Mencatat Waktu Kembali Bekerja...");
-        if (IS_LOCAL_TEMP_MODE) {
-          const store = readTempStore();
-          const idx = store.leaves.findIndex(l => l.id === leaveId);
+          const idx = (store.users || []).findIndex(x => x.userId === userId);
           if (idx !== -1) {
-            store.leaves[idx].jamAktualKembali = nowTime;
-            store.leaves[idx].lokasiKembaliCabang = gpsCheck.branch.namaCabang;
-            store.leaves[idx].jarakKembaliMeter = gpsCheck.distance;
+            delete store.users[idx].faceDescriptor;
             writeTempStore(store);
             syncStateFromTempStore();
           }
         } else {
-          await updateDoc(doc(colLeaves, leaveId), {
-            jamAktualKembali: nowTime,
-            lokasiKembaliCabang: gpsCheck.branch.namaCabang,
-            jarakKembaliMeter: gpsCheck.distance
-          });
+          await updateDoc(doc(colUsers, userId), { faceDescriptor: null });
+          state.users = state.users.map(x => x.userId === userId ? { ...x, faceDescriptor: null } : x);
+          renderEmployeeList();
         }
-        showToast(`Status kembali bekerja di ${gpsCheck.branch.namaCabang} dicatat pukul ${nowTime} (${gpsCheck.distance}m).`, 'success');
+        showToast(`Data wajah ${u ? u.nama : userId} berhasil direset.`, 'success');
       } catch (err) {
-        showToast(err.message || "Gagal memvalidasi lokasi GPS atau mencatat waktu kembali.", 'error');
+        showToast("Gagal mereset data wajah: " + err.message, 'error');
       } finally {
         setLoading(false);
       }
@@ -6376,6 +6214,12 @@
             ${extraNames.length ? `<span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold" title="Cabang Tambahan: ${extraNames.join(', ')}">+${extraNames.length} Cabang: ${extraNames.join(', ')}</span>` : ''}
           </td>
           <td class="p-3 text-right space-x-2">
+            <button type="button"
+              ${Array.isArray(u.faceDescriptor) && u.faceDescriptor.length === 128 ? `onclick="resetEmployeeFaceData('${u.userId}')"` : 'disabled'}
+              class="font-bold ${Array.isArray(u.faceDescriptor) && u.faceDescriptor.length === 128 ? 'text-amber-600 hover:underline' : 'text-slate-400 cursor-not-allowed opacity-60'}"
+              title="${Array.isArray(u.faceDescriptor) && u.faceDescriptor.length === 128 ? 'Reset Data Wajah' : 'Belum ada data wajah tersimpan'}">
+              Reset Wajah
+            </button>
             <button onclick="editEmployee('${u.userId}')" class="text-blue-600 font-bold hover:underline">Edit</button>
             <button onclick="deleteEmployee('${u.userId}')" class="text-rose-600 font-bold hover:underline">Hapus</button>
           </td>
